@@ -4,6 +4,8 @@ A classic Asteroids-inspired 2D arcade shooter written in pure Java (AWT / Swing
 
 Originally built in **2018** as a freshman-year *Algorithms & Programming* final project in NetBeans, and restored & expanded in **2026** to run cleanly on modern Java with distinct playable starfighters, cosmic space visuals, warp dash, enemy UFOs, power-ups, combo scoring, persistent high scores, and ethereal ambient space audio.
 
+![Space Ships Blaster Gameplay](docs/screenshot.png)
+
 ## Features
 
 - **Title Screen & Starfighter Picker**: Choose from **3 distinct 96×96 HD starfighters** (scaled to a nimble `44×44` in-game), each with its own hull silhouette, matching laser color, matching HUD life icon, and stats:
