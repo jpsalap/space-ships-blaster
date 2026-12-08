@@ -6,6 +6,17 @@ Originally built in **2018** as a freshman-year *Algorithms & Programming* final
 
 ![Space Ships Blaster Gameplay](docs/screenshot.png)
 
+## Play in Browser (Try Before Downloading)
+
+A full playable HTML5 Canvas + Web Audio port lives in [`web/`](web/) and deploys automatically to GitHub Pages via [`.github/workflows/deploy-web.yml`](.github/workflows/deploy-web.yml):
+
+- **Live Web App:** `https://jpsalap.github.io/space-ships-blaster/` *(enable **Settings → Pages → Source: GitHub Actions** once on GitHub)*
+- **Run Web App Locally:**
+  ```bash
+  python3 -m http.server --directory web 8080
+  ```
+  Then open `http://localhost:8080` in your browser.
+
 ## Features
 
 - **Title Screen & Starfighter Picker**: Choose from **3 distinct 96×96 HD starfighters** (scaled to a nimble `44×44` in-game), each with its own hull silhouette, matching laser color, matching HUD life icon, and stats:
@@ -91,6 +102,7 @@ Space_ships/
 │   ├── explosion/      # 9-frame explosion animation
 │   ├── fuente/         # kenvector_future.ttf arcade font
 │   └── Sounds/         # Stereo ethereal space & arcade SFX (+ archive_2018/ for original Reason audio)
+├── web/                # Full playable HTML5 Canvas + Web Audio browser edition (GitHub Pages)
 ├── Space_ships.iml     # IntelliJ IDEA module configuration
 └── nbproject/          # Original 2018 NetBeans project files
 ```

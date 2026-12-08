@@ -1,0 +1,325 @@
+@font-face {
+    font-family: "KenVector Future";
+    src: url("assets/fuente/kenvector_future.ttf") format("truetype");
+    font-display: swap;
+}
+
+:root {
+    --bg-deep: #050814;
+    --bg-panel: rgba(12, 18, 36, 0.82);
+    --border-subtle: rgba(110, 140, 200, 0.22);
+    --text-main: #edf3ff;
+    --text-muted: #98abc9;
+    --accent: #2ec3fa;
+    --accent-glow: rgba(46, 195, 250, 0.35);
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html,
+body {
+    min-height: 100%;
+    background:
+        radial-gradient(circle at 20% 18%, rgba(78, 34, 155, 0.32), transparent 46%),
+        radial-gradient(circle at 82% 76%, rgba(18, 110, 160, 0.26), transparent 50%),
+        var(--bg-deep);
+    color: var(--text-main);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+}
+
+.app-shell {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 14px 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.brand-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    box-shadow: 0 0 14px rgba(46, 195, 250, 0.25);
+}
+
+.brand h1 {
+    font-family: "KenVector Future", -apple-system, sans-serif;
+    font-size: 16px;
+    letter-spacing: 0.06em;
+    color: #ffffff;
+    line-height: 1.15;
+}
+
+.subtitle {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.pill-btn {
+    appearance: none;
+    background: var(--bg-panel);
+    color: var(--text-main);
+    border: 1px solid var(--border-subtle);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+
+.pill-btn:hover {
+    border-color: var(--accent);
+    background: rgba(24, 38, 72, 0.9);
+}
+
+.pill-btn:active {
+    transform: translateY(1px);
+}
+
+.pill-accent {
+    border-color: rgba(46, 195, 250, 0.7);
+    background: rgba(46, 195, 250, 0.16);
+    color: #d6f5ff;
+    animation: pulseGlow 2.2s ease-in-out infinite;
+}
+
+.pill-btn.is-muted {
+    border-color: rgba(235, 110, 100, 0.55);
+    color: #ffb8b2;
+}
+
+@keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(46, 195, 250, 0.35); }
+    50% { box-shadow: 0 0 12px 1px rgba(46, 195, 250, 0.45); }
+}
+
+.stage-frame {
+    position: relative;
+    width: 100%;
+    max-width: 1000px;
+    margin: 0 auto;
+    aspect-ratio: 10 / 7;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #070a18;
+    border: 1px solid rgba(110, 150, 220, 0.28);
+    box-shadow:
+        0 18px 50px rgba(0, 0, 0, 0.65),
+        0 0 36px rgba(46, 195, 250, 0.12);
+}
+
+.stage-frame:fullscreen {
+    max-width: none;
+    width: 100vw;
+    height: 100vh;
+    border-radius: 0;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #040610;
+}
+
+.stage-frame:fullscreen #game-canvas {
+    width: min(100vw, calc(100vh * 10 / 7));
+    height: min(100vh, calc(100vw * 7 / 10));
+}
+
+#game-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    outline: none;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+}
+
+#game-canvas.cursor-hidden {
+    cursor: none;
+}
+
+#game-canvas.cursor-pointer {
+    cursor: pointer;
+}
+
+.loading-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(5, 8, 20, 0.94);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.25s ease;
+    z-index: 10;
+}
+
+.loading-card {
+    width: min(400px, 84%);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.loading-title {
+    font-family: "KenVector Future", sans-serif;
+    font-size: 20px;
+    letter-spacing: 0.08em;
+    color: #ffffff;
+}
+
+.loading-track {
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(30, 44, 78, 0.85);
+    overflow: hidden;
+}
+
+.loading-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #2ec3fa, #7bf0ff);
+    border-radius: 999px;
+    transition: width 0.12s ease;
+}
+
+.loading-label {
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.mobile-notice {
+    display: none;
+    text-align: center;
+    font-size: 12px;
+    color: #ffd580;
+    background: rgba(255, 195, 55, 0.1);
+    border: 1px solid rgba(255, 195, 55, 0.3);
+    border-radius: 10px;
+    padding: 8px 12px;
+}
+
+.download-strip {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.download-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.release-tag {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(46, 195, 250, 0.18);
+    border: 1px solid rgba(46, 195, 250, 0.5);
+    color: #8ee5ff;
+}
+
+.download-copy p {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.download-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.dl-btn {
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 600;
+    color: #e6f0ff;
+    background: rgba(24, 36, 68, 0.85);
+    border: 1px solid rgba(110, 145, 210, 0.32);
+    border-radius: 8px;
+    padding: 7px 11px;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dl-btn:hover {
+    border-color: var(--accent);
+    background: rgba(34, 52, 95, 0.95);
+}
+
+.dl-btn.is-recommended {
+    background: linear-gradient(135deg, rgba(46, 195, 250, 0.28), rgba(28, 120, 210, 0.36));
+    border-color: var(--accent);
+    color: #ffffff;
+    box-shadow: 0 0 14px var(--accent-glow);
+}
+
+.dl-btn.dl-ghost {
+    background: transparent;
+    color: var(--text-muted);
+}
+
+.dl-btn.dl-ghost:hover {
+    color: #ffffff;
+}
+
+.is-hidden {
+    display: none !important;
+}
+
+@media (hover: none) and (pointer: coarse) {
+    .mobile-notice {
+        display: block;
+    }
+}
+
+@media (max-width: 720px) {
+    .app-shell {
+        padding: 10px 12px 18px;
+    }
+    .download-strip {
+        padding: 12px;
+    }
+}

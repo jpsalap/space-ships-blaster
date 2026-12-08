@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Space Ships Blaster — Play Online</title>
+    <meta name="description" content="Play Space Ships Blaster right in your browser before downloading the standalone desktop app for macOS, Windows, or Linux." />
+    <link rel="icon" type="image/png" href="assets/icon.png" />
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+    <main class="app-shell">
+        <header class="top-bar">
+            <div class="brand">
+                <img src="assets/icon.png" alt="Space Ships Blaster" class="brand-icon" />
+                <div>
+                    <h1>Space Ships Blaster</h1>
+                    <p class="subtitle">Browser Preview &middot; Full Arcade Edition</p>
+                </div>
+            </div>
+            <div class="toolbar">
+                <button id="audio-badge" type="button" class="pill-btn pill-accent" title="Click or press any key to enable audio">
+                    Click to Enable Sound
+                </button>
+                <button id="btn-controls" type="button" class="pill-btn">Controls: CLASSIC (C)</button>
+                <button id="btn-mute" type="button" class="pill-btn">Sound: On (M)</button>
+                <button id="btn-fullscreen" type="button" class="pill-btn">Fullscreen</button>
+            </div>
+        </header>
+
+        <section id="stage-frame" class="stage-frame" aria-label="Space Ships Blaster game canvas">
+            <canvas id="game-canvas" width="1000" height="700" tabindex="0"></canvas>
+            <div id="loading-overlay" class="loading-overlay">
+                <div class="loading-card">
+                    <div class="loading-title">SPACE SHIPS BLASTER</div>
+                    <div class="loading-track">
+                        <div id="loading-bar" class="loading-bar"></div>
+                    </div>
+                    <div id="loading-label" class="loading-label">Loading starfighters &amp; space audio...</div>
+                </div>
+            </div>
+        </section>
+
+        <p class="mobile-notice">
+            Best played with a keyboard &amp; mouse on desktop — or download the standalone app below.
+        </p>
+
+        <section class="download-strip" aria-label="Download Desktop Version">
+            <div class="download-copy">
+                <div class="download-heading">
+                    <span>Like the game? Download the Desktop App</span>
+                    <span id="release-tag" class="release-tag is-hidden"></span>
+                </div>
+                <p>No Java required &middot; Offline play &middot; Uncompressed stereo audio &middot; Native macOS, Windows &amp; Linux installers</p>
+            </div>
+            <div class="download-actions">
+                <a class="dl-btn" data-platform="macos" href="https://github.com/jpsalap/space-ships-blaster/releases/latest" target="_blank" rel="noopener">
+                    macOS (Apple Silicon)
+                </a>
+                <a class="dl-btn" data-platform="macos-intel" href="https://github.com/jpsalap/space-ships-blaster/releases/latest" target="_blank" rel="noopener">
+                    macOS (Intel)
+                </a>
+                <a class="dl-btn" data-platform="windows" href="https://github.com/jpsalap/space-ships-blaster/releases/latest" target="_blank" rel="noopener">
+                    Windows x64
+                </a>
+                <a class="dl-btn" data-platform="linux" href="https://github.com/jpsalap/space-ships-blaster/releases/latest" target="_blank" rel="noopener">
+                    Linux x64
+                </a>
+                <a class="dl-btn dl-secondary" data-platform="jar" href="https://github.com/jpsalap/space-ships-blaster/releases/latest" target="_blank" rel="noopener">
+                    Universal .JAR
+                </a>
+                <a class="dl-btn dl-ghost" href="https://github.com/jpsalap/space-ships-blaster" target="_blank" rel="noopener">
+                    GitHub Source
+                </a>
+            </div>
+        </section>
+    </main>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
