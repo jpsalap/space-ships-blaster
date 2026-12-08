@@ -4,18 +4,20 @@ A classic Asteroids-inspired 2D arcade shooter written in pure Java (AWT / Swing
 
 Originally built in **2018** as a freshman-year *Algorithms & Programming* final project in NetBeans, and restored & expanded in **2026** to run cleanly on modern Java with distinct playable starfighters, cosmic space visuals, warp dash, enemy UFOs, power-ups, combo scoring, persistent high scores, and ethereal ambient space audio.
 
-![Space Ships Blaster Gameplay](docs/screenshot.png)
+**[Play in Browser](https://jpsalap.github.io/space-ships-blaster/)** · **[Download Latest Desktop Release](https://github.com/jpsalap/space-ships-blaster/releases/latest)**
+
+[![Space Ships Blaster Gameplay](docs/screenshot.png)](https://jpsalap.github.io/space-ships-blaster/)
 
 ## Play in Browser (Try Before Downloading)
 
 A full playable HTML5 Canvas + Web Audio port lives in [`web/`](web/) and deploys automatically to GitHub Pages via [`.github/workflows/deploy-web.yml`](.github/workflows/deploy-web.yml):
 
-- **Live Web App:** `https://jpsalap.github.io/space-ships-blaster/` *(enable **Settings → Pages → Source: GitHub Actions** once on GitHub)*
-- **Run Web App Locally:**
+- **Play Online:** [https://jpsalap.github.io/space-ships-blaster/](https://jpsalap.github.io/space-ships-blaster/)
+- **Run Locally:**
   ```bash
-  python3 -m http.server --directory web 8080
+  python3 -m http.server --directory web 8090
   ```
-  Then open `http://localhost:8080` in your browser.
+  Then open http://localhost:8090 in your browser.
 
 ## Features
 
