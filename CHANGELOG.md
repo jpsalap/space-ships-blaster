@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [v1.3.0] - 2026-12-20
+
+### Changed
+- **Standardized English Codebase Naming (Desktop & Web)**: Renamed core classes, modules, and methods consistently across Java and JavaScript (`ventana` → `GameWindow`, `Estado_juego` → `GameState`, `Jugador` → `Player`, `Moving_obj` → `MovingObject`, `Sonidos` → `SoundManager`, `Constantes` → `Constants`, `Crono` → `FrameTimer`, `Animacion` → `Animation`, `puntaje` → `score`, `restarvida()` → `loseLife()`, `substract()` → `subtract()`), and updated standalone release entry points and documentation.
+- **Late-Wave Spatial-Grid Collision Optimization**: Extracted a dedicated, allocation-free `CollisionSystem` in both Java and JavaScript using type-partitioned checks, a 10×7 toroidal spatial hash grid for late waves, reusable update snapshots, and single-pass O(N) dead-entity compaction (~10× faster in Java and ~32× faster in JavaScript under 150-entity stress tests with 46× fewer pair checks).
+
 ## [v1.2.0] - 2026-12-20
 
 ### Added
@@ -67,7 +73,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - **Cosmic Visuals & Atmospheric Audio**: Pre-rendered nebula backdrop, 3-layer parallax starfield, dynamic plasma thruster plumes, stereo ethereal deep-space ambient soundtrack, ion thruster whoosh, pooled retro SFX, and mute toggle (`M`).
   - **Modern Java Compatibility**: Restored from the 2018 university project with `javax.sound.sampled` audio, thread-safe controls, Pause/Game Over screens, and full Java 8 through Java 26+ support.
 
-[Unreleased]: https://github.com/jpsalap/space-ships-blaster/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/jpsalap/space-ships-blaster/compare/v1.3.0...HEAD
+[v1.3.0]: https://github.com/jpsalap/space-ships-blaster/compare/v1.2.0...v1.3.0
 [v1.2.0]: https://github.com/jpsalap/space-ships-blaster/compare/v1.1.2...v1.2.0
 [v1.1.2]: https://github.com/jpsalap/space-ships-blaster/compare/v1.1.1...v1.1.2
 [v1.1.1]: https://github.com/jpsalap/space-ships-blaster/compare/v1.1.0...v1.1.1
