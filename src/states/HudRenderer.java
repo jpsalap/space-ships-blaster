@@ -1,7 +1,7 @@
 package states;
 
-import GameObjects.Constantes;
-import GameObjects.Jugador;
+import GameObjects.Constants;
+import GameObjects.Player;
 import GameObjects.PowerUp;
 import GameObjects.ShipStyle;
 import graphics.Assets;
@@ -14,10 +14,10 @@ import java.awt.Graphics2D;
 import java.awt.Stroke;
 import java.util.List;
 import main.HighScoreStore;
-import main.Sonidos;
+import main.SoundManager;
 
 public final class HudRenderer {
-    public void render(Graphics2D g2d, Estado_juego state) {
+    public void render(Graphics2D g2d, GameState state) {
         drawScoreHud(g2d, state);
         drawLivesHud(g2d, state);
         drawPowerUpAndDashBars(g2d, state);
@@ -41,7 +41,7 @@ public final class HudRenderer {
         }
     }
 
-    private void drawLivesHud(Graphics2D g, Estado_juego state) {
+    private void drawLivesHud(Graphics2D g, GameState state) {
         int x = 25;
         int y = 20;
         g.drawImage(state.getShipStyle().getLifeTexture(), x, y, null);
@@ -55,12 +55,12 @@ public final class HudRenderer {
         }
     }
 
-    private void drawScoreHud(Graphics2D g, Estado_juego state) {
+    private void drawScoreHud(Graphics2D g, GameState state) {
         ScoreManager sm = state.getScoreManager();
         String scoreToString = Integer.toString(sm.getScore());
         int digitStep = 20;
         int totalWidth = scoreToString.length() * digitStep;
-        int startX = Constantes.WIDTH - 25 - totalWidth;
+        int startX = Constants.WIDTH - 25 - totalWidth;
         int y = 24;
         for (int i = 0; i < scoreToString.length(); i++) {
             g.drawImage(Assets.num[Integer.parseInt(scoreToString.substring(i, i + 1))], startX + i * digitStep, y, null);
@@ -71,7 +71,7 @@ public final class HudRenderer {
             g.setColor(new Color(175, 190, 215, 200));
             String hi = "HI " + highScore;
             FontMetrics fm = g.getFontMetrics();
-            g.drawString(hi, Constantes.WIDTH - 25 - fm.stringWidth(hi), y + 36);
+            g.drawString(hi, Constants.WIDTH - 25 - fm.stringWidth(hi), y + 36);
         }
         int mult = sm.getComboMultiplier();
         if (sm.getComboTimer() > 0 && mult > 1 && !state.isGameOver()) {
@@ -80,7 +80,7 @@ public final class HudRenderer {
             g.setColor(c);
             String comboTxt = "COMBO x" + mult;
             FontMetrics fm = g.getFontMetrics();
-            int cx = Constantes.WIDTH - 25 - fm.stringWidth(comboTxt);
+            int cx = Constants.WIDTH - 25 - fm.stringWidth(comboTxt);
             int cy = y + 60;
             g.drawString(comboTxt, cx, cy);
 
@@ -93,8 +93,8 @@ public final class HudRenderer {
         }
     }
 
-    private void drawPowerUpAndDashBars(Graphics2D g2d, Estado_juego state) {
-        Jugador player = state.getJugador();
+    private void drawPowerUpAndDashBars(Graphics2D g2d, GameState state) {
+        Player player = state.getPlayer();
         if (player == null || state.isGameOver()) return;
         int x = 25;
         int y = 66;
@@ -131,18 +131,18 @@ public final class HudRenderer {
         g2d.fillRoundRect(x, y + 4, Math.max(2, (int) (barW * Math.min(1f, Math.max(0f, ratio)))), barH, 4, 4);
     }
 
-    private void drawWaveHud(Graphics2D g2d, Estado_juego state) {
+    private void drawWaveHud(Graphics2D g2d, GameState state) {
         g2d.setFont(Assets.fontSmall);
         g2d.setColor(new Color(185, 205, 235, 210));
         drawCenteredString(g2d, "WAVE " + state.getWave(), 42);
-        if (Sonidos.isMuted()) {
+        if (SoundManager.isMuted()) {
             g2d.setFont(Assets.fontTiny);
             g2d.setColor(new Color(235, 110, 100, 210));
             drawCenteredString(g2d, "MUTED (M)", 62);
         }
     }
 
-    private void drawWaveBanner(Graphics2D g2d, Estado_juego state) {
+    private void drawWaveBanner(Graphics2D g2d, GameState state) {
         WaveManager wm = state.getWaveManager();
         int wave = wm.getWave();
         double progress = 1.0 - (double) wm.getWaveBannerTimer() / WaveManager.WAVE_BANNER_DURATION;
@@ -186,13 +186,13 @@ public final class HudRenderer {
         g2d.setStroke(prev);
     }
 
-    private void drawPaused(Graphics2D g2d, Estado_juego state) {
+    private void drawPaused(Graphics2D g2d, GameState state) {
         g2d.setColor(new Color(4, 6, 16, 175));
-        g2d.fillRect(0, 0, Constantes.WIDTH, Constantes.HEIGHT);
+        g2d.fillRect(0, 0, Constants.WIDTH, Constants.HEIGHT);
 
         ShipStyle shipStyle = state.getShipStyle();
         ControlScheme controlScheme = state.getControlScheme();
-        int centerY = Constantes.HEIGHT / 2;
+        int centerY = Constants.HEIGHT / 2;
         g2d.setFont(Assets.fontBig);
         g2d.setColor(shipStyle.getAccentColor().brighter());
         drawCenteredString(g2d, "PAUSED", centerY - 60);
@@ -213,15 +213,15 @@ public final class HudRenderer {
         drawCenteredString(g2d, "PRESS ENTER FOR TITLE SCREEN", centerY + 92);
 
         g2d.setColor(new Color(145, 160, 185));
-        drawCenteredString(g2d, "PRESS M TO " + (Sonidos.isMuted() ? "UNMUTE" : "MUTE") + " SOUND", centerY + 122);
+        drawCenteredString(g2d, "PRESS M TO " + (SoundManager.isMuted() ? "UNMUTE" : "MUTE") + " SOUND", centerY + 122);
     }
 
-    private void drawGameOver(Graphics2D g2d, Estado_juego state) {
+    private void drawGameOver(Graphics2D g2d, GameState state) {
         g2d.setColor(new Color(4, 6, 16, 190));
-        g2d.fillRect(0, 0, Constantes.WIDTH, Constantes.HEIGHT);
+        g2d.fillRect(0, 0, Constants.WIDTH, Constants.HEIGHT);
 
         ScoreManager sm = state.getScoreManager();
-        int puntaje = sm.getScore();
+        int score = sm.getScore();
         int highScore = sm.getHighScore();
         boolean newHighScore = sm.isNewHighScore();
         int wave = state.getWave();
@@ -234,7 +234,7 @@ public final class HudRenderer {
 
         g2d.setFont(Assets.fontMed);
         g2d.setColor(Color.WHITE);
-        drawCenteredString(g2d, "SCORE: " + puntaje + "   (WAVE " + wave + ")", topY + 52);
+        drawCenteredString(g2d, "SCORE: " + score + "   (WAVE " + wave + ")", topY + 52);
 
         if (state.isEnteringName()) {
             Color accent = shipStyle.getAccentColor();
@@ -248,7 +248,7 @@ public final class HudRenderer {
 
             int boxW = 360;
             int boxH = 56;
-            int bx = (Constantes.WIDTH - boxW) / 2;
+            int bx = (Constants.WIDTH - boxW) / 2;
             int by = topY + 122;
 
             g2d.setColor(new Color(14, 22, 42, 235));
@@ -274,7 +274,7 @@ public final class HudRenderer {
 
         int leaderboardRank = state.getLeaderboardRank();
         g2d.setFont(Assets.fontSmall);
-        if (newHighScore && puntaje > 0) {
+        if (newHighScore && score > 0) {
             g2d.setColor(new Color(255, 215, 80));
             drawCenteredString(g2d, "NEW HIGH SCORE!", topY + 84);
         } else if (leaderboardRank > 0) {
@@ -292,7 +292,7 @@ public final class HudRenderer {
             int panelW = 540;
             int rowH = 28;
             int panelH = 42 + entries.size() * rowH;
-            int px = (Constantes.WIDTH - panelW) / 2;
+            int px = (Constants.WIDTH - panelW) / 2;
             int py = topY + 108;
 
             g2d.setColor(new Color(12, 18, 36, 200));
@@ -307,7 +307,7 @@ public final class HudRenderer {
             for (int i = 0; i < entries.size(); i++) {
                 HighScoreStore.Entry e = entries.get(i);
                 int ry = py + 50 + i * rowH;
-                boolean isMine = (i + 1 == leaderboardRank && e.score == puntaje);
+                boolean isMine = (i + 1 == leaderboardRank && e.score == score);
                 g2d.setColor(isMine ? new Color(255, 220, 85) : new Color(220, 230, 245));
                 g2d.drawString("#" + (i + 1) + "  " + e.playerName, px + 22, ry);
                 g2d.drawString(Integer.toString(e.score), px + 215, ry);
@@ -331,7 +331,7 @@ public final class HudRenderer {
 
     private void drawCenteredString(Graphics2D g2d, String text, int y) {
         FontMetrics fm = g2d.getFontMetrics();
-        int x = (Constantes.WIDTH - fm.stringWidth(text)) / 2;
+        int x = (Constants.WIDTH - fm.stringWidth(text)) / 2;
         g2d.drawString(text, x, y);
     }
 }

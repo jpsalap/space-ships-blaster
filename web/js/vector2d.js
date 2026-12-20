@@ -12,31 +12,31 @@ export class Vector2D {
         return new Vector2D(this.x - v.x, this.y - v.y);
     }
 
-    scale(valor) {
-        return new Vector2D(this.x * valor, this.y * valor);
+    scale(factor) {
+        return new Vector2D(this.x * factor, this.y * factor);
     }
 
-    getMagni() {
+    getMagnitude() {
         return Math.hypot(this.x, this.y);
     }
 
-    limitev(valor) {
-        if (this.getMagni() > valor) {
-            return this.normalizar().scale(valor);
+    limit(maxMagnitude) {
+        if (this.getMagnitude() > maxMagnitude) {
+            return this.normalize().scale(maxMagnitude);
         }
         return this;
     }
 
-    normalizar() {
-        const magni = this.getMagni();
-        if (magni === 0) {
+    normalize() {
+        const mag = this.getMagnitude();
+        if (mag === 0) {
             return new Vector2D(0, 0);
         }
-        return new Vector2D(this.x / magni, this.y / magni);
+        return new Vector2D(this.x / mag, this.y / mag);
     }
 
-    setDireccion(angle) {
-        const magni = this.getMagni();
-        return new Vector2D(Math.cos(angle) * magni, Math.sin(angle) * magni);
+    setDirection(angle) {
+        const mag = this.getMagnitude();
+        return new Vector2D(Math.cos(angle) * mag, Math.sin(angle) * mag);
     }
 }

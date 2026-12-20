@@ -1,15 +1,15 @@
 package states;
 
 import GameObjects.Asteroid;
-import GameObjects.Constantes;
-import GameObjects.Jugador;
+import GameObjects.Constants;
 import GameObjects.Laser;
-import GameObjects.Moving_obj;
+import GameObjects.MovingObject;
+import GameObjects.Player;
 import GameObjects.PowerUp;
 import GameObjects.ShipStyle;
 import GameObjects.Size;
 import GameObjects.Ufo;
-import graphics.Animacion;
+import graphics.Animation;
 import graphics.Assets;
 import graphics.Particle;
 import input.ControlScheme;
@@ -24,15 +24,15 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import main.HighScoreStore;
-import main.Sonidos;
+import main.SoundManager;
 import math.Vector2D;
 
-public final class Estado_juego {
+public final class GameState {
     public static final int STARTING_LIVES = 3;
     public static final int MAX_LIVES = 5;
     private static final int MAX_PARTICLES = 200;
 
-    private static class FloatingText {
+    private static final class FloatingText {
         double x, y;
         String text;
         Color color;
@@ -49,9 +49,10 @@ public final class Estado_juego {
         }
     }
 
-    private final Jugador player;
-    private final ArrayList<Moving_obj> moving_obj = new ArrayList<Moving_obj>();
-    private final ArrayList<Animacion> explosiones = new ArrayList<Animacion>();
+    private final Player player;
+    private final ArrayList<MovingObject> movingObjects = new ArrayList<MovingObject>(64);
+    private final ArrayList<MovingObject> updateSnapshot = new ArrayList<MovingObject>(64);
+    private final ArrayList<Animation> explosions = new ArrayList<Animation>();
     private final ArrayList<Particle> particles = new ArrayList<Particle>();
     private final ArrayList<PowerUp> powerUps = new ArrayList<PowerUp>();
     private final ArrayList<FloatingText> floatingTexts = new ArrayList<FloatingText>();
@@ -59,6 +60,7 @@ public final class Estado_juego {
     private final HighScoreStore highScoreStore;
     private final ScoreManager scoreManager;
     private final WaveManager waveManager;
+    private final CollisionSystem collisionSystem;
     private final HudRenderer hudRenderer;
 
     private int lives = STARTING_LIVES;
@@ -78,19 +80,19 @@ public final class Estado_juego {
     private int shakeFrames = 0;
     private double shakeMagnitude = 0;
 
-    public Estado_juego() {
+    public GameState() {
         this(ShipStyle.BLUE, 0, null, ControlScheme.CLASSIC);
     }
 
-    public Estado_juego(ShipStyle shipStyle, int highScore) {
+    public GameState(ShipStyle shipStyle, int highScore) {
         this(shipStyle, highScore, null, ControlScheme.CLASSIC);
     }
 
-    public Estado_juego(ShipStyle shipStyle, int highScore, HighScoreStore highScoreStore) {
+    public GameState(ShipStyle shipStyle, int highScore, HighScoreStore highScoreStore) {
         this(shipStyle, highScore, highScoreStore, ControlScheme.CLASSIC);
     }
 
-    public Estado_juego(ShipStyle shipStyle, int highScore, HighScoreStore highScoreStore, ControlScheme controlScheme) {
+    public GameState(ShipStyle shipStyle, int highScore, HighScoreStore highScoreStore, ControlScheme controlScheme) {
         this.lives = STARTING_LIVES;
         this.shipStyle = shipStyle != null ? shipStyle : ShipStyle.BLUE;
         this.controlScheme = controlScheme != null ? controlScheme : ControlScheme.CLASSIC;
@@ -98,11 +100,12 @@ public final class Estado_juego {
         int storedBest = (highScoreStore != null) ? highScoreStore.getTopScore() : 0;
         this.scoreManager = new ScoreManager(Math.max(Math.max(0, highScore), storedBest));
         this.waveManager = new WaveManager();
+        this.collisionSystem = new CollisionSystem();
         this.hudRenderer = new HudRenderer();
 
         BufferedImage shipTex = this.shipStyle.getShipTexture();
-        player = new Jugador(
-            new Vector2D(Constantes.WIDTH / 2 - Jugador.SHIP_SIZE / 2, Constantes.HEIGHT / 2 - Jugador.SHIP_SIZE / 2),
+        player = new Player(
+            new Vector2D(Constants.WIDTH / 2 - Player.SHIP_SIZE / 2, Constants.HEIGHT / 2 - Player.SHIP_SIZE / 2),
             new Vector2D(),
             this.shipStyle.getMaxSpeed(),
             shipTex,
@@ -110,16 +113,16 @@ public final class Estado_juego {
             this.shipStyle,
             this.controlScheme
         );
-        moving_obj.add(player);
+        movingObjects.add(player);
         startWave();
     }
 
-    public void addScore(int valor) {
+    public void addScore(int value) {
         if (gameOver || lives <= 0) {
             return;
         }
-        boolean canAwardLives = moving_obj.contains(player);
-        int earned = scoreManager.addScore(valor, canAwardLives);
+        boolean canAwardLives = player != null && !player.isDead();
+        int earned = scoreManager.addScore(value, canAwardLives);
         grantExtraLives(earned);
     }
 
@@ -127,8 +130,8 @@ public final class Estado_juego {
         for (int i = 0; i < earned; i++) {
             if (lives < MAX_LIVES) {
                 lives++;
-                Sonidos.extraLife.play();
-                floatingTexts.add(new FloatingText(Constantes.WIDTH / 2.0, 125, "+1 EXTRA LIFE!", new Color(110, 255, 140), 90));
+                SoundManager.extraLife.play();
+                floatingTexts.add(new FloatingText(Constants.WIDTH / 2.0, 125, "+1 EXTRA LIFE!", new Color(110, 255, 140), 90));
             }
         }
     }
@@ -170,11 +173,11 @@ public final class Estado_juego {
         boolean activeRun = !gameOver && lives > 0;
         ScoreManager.KillAward award = null;
         if (activeRun) {
-            award = scoreManager.registerKill(basePoints, moving_obj.contains(player));
+            award = scoreManager.registerKill(basePoints, player != null && !player.isDead());
             grantExtraLives(award.extraLivesEarned);
         }
 
-        Sonidos.explosion.play();
+        SoundManager.explosion.play();
         int count = (size == Size.BIG) ? 18 : (size == Size.MED ? 13 : 9);
         double shake = (size == Size.BIG) ? 6.0 : (size == Size.MED ? 4.0 : 2.5);
         triggerShake(8, shake);
@@ -203,10 +206,10 @@ public final class Estado_juego {
         boolean activeRun = !gameOver && lives > 0;
         ScoreManager.KillAward award = null;
         if (activeRun) {
-            award = scoreManager.registerKill(ScoreManager.UFO_BASE_SCORE, moving_obj.contains(player));
+            award = scoreManager.registerKill(ScoreManager.UFO_BASE_SCORE, player != null && !player.isDead());
             grantExtraLives(award.extraLivesEarned);
         }
-        Sonidos.explosion.play();
+        SoundManager.explosion.play();
         triggerShake(12, 8.0);
         Color[] ufoSparks = {
             new Color(245, 90, 255),
@@ -228,7 +231,7 @@ public final class Estado_juego {
     }
 
     public void onShieldAbsorb(Vector2D center) {
-        Sonidos.powerUp.play();
+        SoundManager.powerUp.play();
         triggerShake(6, 4.0);
         Color[] shieldSparks = {
             new Color(90, 235, 255),
@@ -277,7 +280,7 @@ public final class Estado_juego {
 
     public void divideAsteroid(Asteroid asteroid) {
         Size size = asteroid.getSize();
-        BufferedImage[] texturas = size.texturas;
+        BufferedImage[] textures = size.textures;
         Size newSize = null;
         switch (size) {
             case BIG:
@@ -297,16 +300,16 @@ public final class Estado_juego {
         double speedScale = waveManager.getWaveSpeedMultiplier();
         double fragBoost = (newSize == Size.TINY) ? 1.25 : ((newSize == Size.SMALL) ? 1.12 : 1.0);
         Vector2D parentCenter = asteroid.getCenter();
-        for (int i = 0; i < size.cantidad; i++) {
-            BufferedImage childTex = texturas[(int) (Math.random() * texturas.length)];
+        for (int i = 0; i < size.fragmentCount; i++) {
+            BufferedImage childTex = textures[(int) (Math.random() * textures.length)];
             Vector2D childPos = new Vector2D(
                 parentCenter.getX() - childTex.getWidth() / 2.0,
                 parentCenter.getY() - childTex.getHeight() / 2.0
             );
-            moving_obj.add(new Asteroid(
+            movingObjects.add(new Asteroid(
                 childPos,
-                new Vector2D(0, 1).setDireccion(Math.random() * Math.PI * 2),
-                (Constantes.vaste * Math.random() + 1) * speedScale * fragBoost,
+                new Vector2D(0, 1).setDirection(Math.random() * Math.PI * 2),
+                (Constants.ASTEROID_BASE_SPEED * Math.random() + 1) * speedScale * fragBoost,
                 childTex,
                 this,
                 newSize
@@ -326,17 +329,17 @@ public final class Estado_juego {
     private void startWave() {
         int count = waveManager.startNextWave();
         if (waveManager.getWave() > 1) {
-            Sonidos.wave.play();
+            SoundManager.wave.play();
         }
         double speedScale = waveManager.getWaveSpeedMultiplier();
         for (int i = 0; i < count; i++) {
-            BufferedImage textura = Assets.met_g[(int) (Math.random() * Assets.met_g.length)];
-            Vector2D pos = findSafeEdgeSpawn(textura.getWidth(), textura.getHeight());
-            moving_obj.add(new Asteroid(
+            BufferedImage texture = Assets.met_g[(int) (Math.random() * Assets.met_g.length)];
+            Vector2D pos = findSafeEdgeSpawn(texture.getWidth(), texture.getHeight());
+            movingObjects.add(new Asteroid(
                 pos,
-                new Vector2D(0, 1).setDireccion(Math.random() * Math.PI * 2),
-                (Constantes.vaste * Math.random() + 1) * speedScale,
-                textura,
+                new Vector2D(0, 1).setDirection(Math.random() * Math.PI * 2),
+                (Constants.ASTEROID_BASE_SPEED * Math.random() + 1) * speedScale,
+                texture,
                 this,
                 Size.BIG
             ));
@@ -344,16 +347,17 @@ public final class Estado_juego {
     }
 
     private boolean hasActiveUfo() {
-        for (Moving_obj obj : moving_obj) {
-            if (obj instanceof Ufo) {
+        for (int i = 0, n = movingObjects.size(); i < n; i++) {
+            MovingObject obj = movingObjects.get(i);
+            if (!obj.isDead() && obj instanceof Ufo) {
                 return true;
             }
         }
         return false;
     }
 
-    public void playExplosion(Vector2D posicion) {
-        explosiones.add(new Animacion(Assets.expl, 45, new Vector2D(posicion.getX(), posicion.getY())));
+    public void playExplosion(Vector2D position) {
+        explosions.add(new Animation(Assets.expl, 45, new Vector2D(position.getX(), position.getY())));
     }
 
     public void update() {
@@ -361,7 +365,7 @@ public final class Estado_juego {
             if (Keyboard.pausePressed || Keyboard.escapePressed) {
                 paused = !paused;
                 if (paused) {
-                    Sonidos.propulsor.stop();
+                    SoundManager.thruster.stop();
                 }
                 return;
             }
@@ -372,9 +376,9 @@ public final class Estado_juego {
                     if (player != null) {
                         player.setControlScheme(controlScheme);
                     }
-                    Sonidos.Disparo.play();
+                    SoundManager.laser.play();
                 } else if (Keyboard.enterPressed || Keyboard.titlePressed) {
-                    Sonidos.propulsor.stop();
+                    SoundManager.thruster.stop();
                     returnToTitle = true;
                 }
                 return;
@@ -392,22 +396,30 @@ public final class Estado_juego {
 
         if (waveManager.shouldSpawnUfo(gameOver, hasActiveUfo())) {
             boolean fromLeft = Math.random() < 0.5;
-            double y = 90 + Math.random() * (Constantes.HEIGHT - 200);
-            moving_obj.add(new Ufo(fromLeft, y, waveManager.getWave(), this));
-            Sonidos.ufoEnter.play();
-            floatingTexts.add(new FloatingText(Constantes.WIDTH / 2.0, 92, "UFO INCOMING!", new Color(245, 115, 255), 75));
+            double y = 90 + Math.random() * (Constants.HEIGHT - 200);
+            movingObjects.add(new Ufo(fromLeft, y, waveManager.getWave(), this));
+            SoundManager.ufoEnter.play();
+            floatingTexts.add(new FloatingText(Constants.WIDTH / 2.0, 92, "UFO INCOMING!", new Color(245, 115, 255), 75));
         }
 
-        for (Moving_obj obj : new ArrayList<Moving_obj>(moving_obj)) {
+        // Reuse snapshot list to avoid per-frame allocations while safely allowing spawns during update()
+        updateSnapshot.clear();
+        updateSnapshot.addAll(movingObjects);
+        for (int i = 0, n = updateSnapshot.size(); i < n; i++) {
+            MovingObject obj = updateSnapshot.get(i);
             if (!obj.isDead()) {
                 obj.update();
             }
         }
-        for (int i = explosiones.size() - 1; i >= 0; i--) {
-            Animacion anim = explosiones.get(i);
+
+        collisionSystem.resolve(movingObjects, player, this);
+        compactDeadObjects();
+
+        for (int i = explosions.size() - 1; i >= 0; i--) {
+            Animation anim = explosions.get(i);
             anim.update();
             if (!anim.isRunning()) {
-                explosiones.remove(i);
+                explosions.remove(i);
             }
         }
         for (int i = particles.size() - 1; i >= 0; i--) {
@@ -424,8 +436,8 @@ public final class Estado_juego {
                 powerUps.remove(i);
                 continue;
             }
-            if (!gameOver && player != null && moving_obj.contains(player)) {
-                double dist = pu.getCenter().substract(player.getCenter()).getMagni();
+            if (!gameOver && player != null && !player.isDead()) {
+                double dist = pu.getCenter().subtract(player.getCenter()).getMagnitude();
                 if (dist < PowerUp.RADIUS + 26) {
                     applyPowerUp(pu);
                     powerUps.remove(i);
@@ -445,12 +457,29 @@ public final class Estado_juego {
             updateGameOverState();
             return;
         }
-        for (int i = 0; i < moving_obj.size(); i++) {
-            if (moving_obj.get(i) instanceof Asteroid) {
+        for (int i = 0, n = movingObjects.size(); i < n; i++) {
+            if (movingObjects.get(i) instanceof Asteroid) {
                 return;
             }
         }
         startWave();
+    }
+
+    private void compactDeadObjects() {
+        int writeIdx = 0;
+        int n = movingObjects.size();
+        for (int readIdx = 0; readIdx < n; readIdx++) {
+            MovingObject obj = movingObjects.get(readIdx);
+            if (!obj.isDead()) {
+                if (writeIdx != readIdx) {
+                    movingObjects.set(writeIdx, obj);
+                }
+                writeIdx++;
+            }
+        }
+        for (int i = n - 1; i >= writeIdx; i--) {
+            movingObjects.remove(i);
+        }
     }
 
     private void updateGameOverState() {
@@ -459,7 +488,7 @@ public final class Estado_juego {
             gameOverTime = System.currentTimeMillis();
             restartArmed = false;
             clearActiveLasers();
-            Sonidos.gameOver.play();
+            SoundManager.gameOver.play();
             if (highScoreStore != null && highScoreStore.qualifies(scoreManager.getScore(), waveManager.getWave())) {
                 enteringName = true;
                 pilotNameInput.setLength(0);
@@ -496,7 +525,7 @@ public final class Estado_juego {
                     enteringName = false;
                     restartArmed = false;
                     gameOverTime = System.currentTimeMillis();
-                    Sonidos.powerUp.play();
+                    SoundManager.powerUp.play();
                 }
             }
         } else {
@@ -510,7 +539,7 @@ public final class Estado_juego {
     }
 
     private void applyPowerUp(PowerUp pu) {
-        Sonidos.powerUp.play();
+        SoundManager.powerUp.play();
         switch (pu.getType()) {
             case SHIELD:
                 player.activateShield();
@@ -532,57 +561,56 @@ public final class Estado_juego {
     }
 
     public void draw(Graphics g) {
-        Graphics2D G2D = (Graphics2D) g;
-        Font prevFont = G2D.getFont();
-        Color prevColor = G2D.getColor();
-        AffineTransform prevTransform = G2D.getTransform();
+        Graphics2D g2d = (Graphics2D) g;
+        Font prevFont = g2d.getFont();
+        Color prevColor = g2d.getColor();
+        AffineTransform prevTransform = g2d.getTransform();
 
-        G2D.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        G2D.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        G2D.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g2d.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
-        // Apply subtle camera shake to gameplay world only
         if (shakeFrames > 0 && !paused) {
             double dx = (Math.random() * 2 - 1) * shakeMagnitude;
             double dy = (Math.random() * 2 - 1) * shakeMagnitude;
-            G2D.translate(dx, dy);
+            g2d.translate(dx, dy);
         }
 
         for (int i = 0; i < powerUps.size(); i++) {
-            powerUps.get(i).draw(G2D);
+            powerUps.get(i).draw(g2d);
         }
-        G2D.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
         for (int i = 0; i < particles.size(); i++) {
-            particles.get(i).draw(G2D);
+            particles.get(i).draw(g2d);
         }
-        G2D.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        for (int i = 0; i < moving_obj.size(); i++) {
-            moving_obj.get(i).draw(g);
+        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        for (int i = 0; i < movingObjects.size(); i++) {
+            movingObjects.get(i).draw(g);
         }
-        for (int i = 0; i < explosiones.size(); i++) {
-            explosiones.get(i).draw(G2D);
+        for (int i = 0; i < explosions.size(); i++) {
+            explosions.get(i).draw(g2d);
         }
         for (int i = 0; i < floatingTexts.size(); i++) {
             FloatingText ft = floatingTexts.get(i);
             int alpha = Math.min(255, Math.max(0, (int) (255.0 * ft.life / ft.maxLife)));
-            G2D.setFont(Assets.fontSmall);
-            G2D.setColor(new Color(ft.color.getRed(), ft.color.getGreen(), ft.color.getBlue(), alpha));
-            FontMetrics fm = G2D.getFontMetrics();
-            G2D.drawString(ft.text, (int) (ft.x - fm.stringWidth(ft.text) / 2.0), (int) ft.y);
+            g2d.setFont(Assets.fontSmall);
+            g2d.setColor(new Color(ft.color.getRed(), ft.color.getGreen(), ft.color.getBlue(), alpha));
+            FontMetrics fm = g2d.getFontMetrics();
+            g2d.drawString(ft.text, (int) (ft.x - fm.stringWidth(ft.text) / 2.0), (int) ft.y);
         }
 
-        // Reset camera shake before HUD and overlays
-        G2D.setTransform(prevTransform);
-        hudRenderer.render(G2D, this);
+        g2d.setTransform(prevTransform);
+        hudRenderer.render(g2d, this);
 
-        G2D.setFont(prevFont);
-        G2D.setColor(prevColor);
+        g2d.setFont(prevFont);
+        g2d.setColor(prevColor);
     }
 
     public ControlScheme getControlScheme() { return controlScheme; }
     public ShipStyle getShipStyle() { return shipStyle; }
     public ScoreManager getScoreManager() { return scoreManager; }
     public WaveManager getWaveManager() { return waveManager; }
+    public CollisionSystem getCollisionSystem() { return collisionSystem; }
     public HighScoreStore getHighScoreStore() { return highScoreStore; }
     public boolean isPaused() { return paused; }
     public boolean isGameOver() { return gameOver; }
@@ -595,11 +623,11 @@ public final class Estado_juego {
     public boolean shouldQuitFromGameOver() { return gameOver && !enteringName && restartArmed && Keyboard.escapePressed; }
     public boolean shouldReturnToTitle() { return returnToTitle; }
     public int getHighScore() { return scoreManager.getHighScore(); }
-    public int getPuntaje() { return scoreManager.getScore(); }
+    public int getScore() { return scoreManager.getScore(); }
     public int getWave() { return waveManager.getWave(); }
     public ArrayList<PowerUp> getPowerUps() { return powerUps; }
-    public ArrayList<Moving_obj> getMoving_obj() { return moving_obj; }
-    public Jugador getJugador() { return player; }
+    public ArrayList<MovingObject> getMovingObjects() { return movingObjects; }
+    public Player getPlayer() { return player; }
     public int getLives() { return lives; }
 
     public void setLives(int lives) {
@@ -607,21 +635,22 @@ public final class Estado_juego {
     }
 
     public Vector2D getPlayerVelocity() {
-        if (player != null && moving_obj.contains(player)) {
-            return player.getVelocidad();
+        if (player != null && !player.isDead()) {
+            return player.getVelocity();
         }
         return new Vector2D(0, 0);
     }
 
     private void clearActiveLasers() {
-        for (int i = moving_obj.size() - 1; i >= 0; i--) {
-            if (moving_obj.get(i) instanceof Laser) {
-                moving_obj.remove(i);
+        for (int i = movingObjects.size() - 1; i >= 0; i--) {
+            if (movingObjects.get(i) instanceof Laser) {
+                movingObjects.get(i).destroy();
+                movingObjects.remove(i);
             }
         }
     }
 
-    public void restarvida() {
+    public void loseLife() {
         if (lives > 0) {
             lives--;
         }

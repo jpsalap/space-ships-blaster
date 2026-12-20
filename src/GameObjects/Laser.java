@@ -6,19 +6,19 @@ import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import math.Vector2D;
-import states.Estado_juego;
+import states.GameState;
 
-public class Laser extends Moving_obj {
+public class Laser extends MovingObject {
     private final boolean fromEnemy;
 
-    public Laser(Vector2D posicion, Vector2D velocidad, double maxV, double angulo, BufferedImage textura, Estado_juego gameState) {
-        this(posicion, velocidad, maxV, angulo, textura, gameState, false);
+    public Laser(Vector2D position, Vector2D velocity, double maxSpeed, double angle, BufferedImage texture, GameState gameState) {
+        this(position, velocity, maxSpeed, angle, texture, gameState, false);
     }
 
-    public Laser(Vector2D posicion, Vector2D velocidad, double maxV, double angulo, BufferedImage textura, Estado_juego gameState, boolean fromEnemy) {
-        super(posicion, velocidad, maxV, textura, gameState);
-        this.angulo = angulo;
-        this.velocidad = velocidad.scale(maxV);
+    public Laser(Vector2D position, Vector2D velocity, double maxSpeed, double angle, BufferedImage texture, GameState gameState, boolean fromEnemy) {
+        super(position, velocity, maxSpeed, texture, gameState);
+        this.angle = angle;
+        this.velocity = velocity.scale(maxSpeed);
         this.fromEnemy = fromEnemy;
     }
 
@@ -27,47 +27,49 @@ public class Laser extends Moving_obj {
     }
 
     @Override
+    public double getCollisionRadius() {
+        return fromEnemy ? 7.0 : super.getCollisionRadius();
+    }
+
+    @Override
     public void update() {
         if (gameState.isGameOver() || gameState.getLives() <= 0) {
             destroy();
             return;
         }
-        posicion = posicion.add(velocidad);
-        if (posicion.getX() < -20 || posicion.getX() > Constantes.WIDTH + 20 || posicion.getY() < -20 || posicion.getY() > Constantes.HEIGHT + 20) {
+        position = position.add(velocity);
+        if (position.getX() < -20 || position.getX() > Constants.WIDTH + 20 || position.getY() < -20 || position.getY() > Constants.HEIGHT + 20) {
             destroy();
-            return;
         }
-        collidesWith();
     }
 
     @Override
     public void draw(Graphics g) {
-        Graphics2D G2D = (Graphics2D) g;
+        Graphics2D g2d = (Graphics2D) g;
         if (fromEnemy) {
-            // Pre-rendered glowing alien magenta plasma orb
             BufferedImage orb = Assets.enemyPlasmaOrb;
             if (orb != null) {
-                G2D.drawImage(orb, (int) (posicion.getX() - orb.getWidth() / 2.0), (int) (posicion.getY() - orb.getHeight() / 2.0), null);
+                g2d.drawImage(orb, (int) (position.getX() - orb.getWidth() / 2.0), (int) (position.getY() - orb.getHeight() / 2.0), null);
             }
             return;
         }
-        at = AffineTransform.getTranslateInstance(posicion.getX() - width / 2, posicion.getY() - height / 2);
-        at.rotate(angulo, width / 2, height / 2);
-        G2D.drawImage(textura, at, null);
+        at = AffineTransform.getTranslateInstance(position.getX() - width / 2, position.getY() - height / 2);
+        at.rotate(angle, width / 2, height / 2);
+        g2d.drawImage(texture, at, null);
     }
 
     @Override
     public Vector2D getCenter() {
-        return new Vector2D(posicion.getX(), posicion.getY());
+        return new Vector2D(position.getX(), position.getY());
     }
 
     @Override
     public double getCenterX() {
-        return posicion.getX();
+        return position.getX();
     }
 
     @Override
     public double getCenterY() {
-        return posicion.getY();
+        return position.getY();
     }
 }

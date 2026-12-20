@@ -1,5 +1,5 @@
 import { Assets } from './assets.js';
-import { Sonidos } from './audio.js';
+import { SoundManager } from './audio.js';
 import {
     CONSTANTS,
     CONTROL_SCHEMES,
@@ -97,7 +97,7 @@ export class TitleScreen {
                 if (this.hitTest(click, card)) {
                     if (this.selectedShip !== card.style) {
                         this.selectedShip = card.style;
-                        Sonidos.play('disparo');
+                        SoundManager.play('disparo');
                     } else {
                         this.startRequested = true;
                     }
@@ -108,7 +108,7 @@ export class TitleScreen {
                 if (this.hitTest(click, pill)) {
                     this.controlScheme = pill.scheme;
                     saveControlScheme(this.controlScheme);
-                    Sonidos.play('disparo');
+                    SoundManager.play('disparo');
                     return;
                 }
             }
@@ -120,16 +120,16 @@ export class TitleScreen {
 
         if (Keyboard.leftPressed) {
             this.selectedShip = prevShipStyle(this.selectedShip);
-            Sonidos.play('disparo');
+            SoundManager.play('disparo');
         } else if (Keyboard.rightPressed) {
             this.selectedShip = nextShipStyle(this.selectedShip);
-            Sonidos.play('disparo');
+            SoundManager.play('disparo');
         }
 
         if (Keyboard.controlsPressed) {
             this.controlScheme = nextControlScheme(this.controlScheme);
             saveControlScheme(this.controlScheme);
-            Sonidos.play('disparo');
+            SoundManager.play('disparo');
         }
 
         if (Keyboard.enterPressed || Keyboard.shootPressed) {
@@ -260,7 +260,7 @@ export class TitleScreen {
         ctx.fillStyle = 'rgb(125, 140, 168)';
         this.drawCentered(
             ctx,
-            `H: TOP SCORES   |   P / ESC: PAUSE   |   M: ${Sonidos.isMuted() ? 'UNMUTE' : 'MUTE'}   |   F3: FPS`,
+            `H: TOP SCORES   |   P / ESC: PAUSE   |   M: ${SoundManager.isMuted() ? 'UNMUTE' : 'MUTE'}   |   F3: FPS`,
             666
         );
 

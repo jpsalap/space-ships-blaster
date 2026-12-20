@@ -1,6 +1,7 @@
-import { Animacion } from './animation.js';
+import { Animation } from './animation.js';
 import { Assets } from './assets.js';
-import { Sonidos } from './audio.js';
+import { SoundManager } from './audio.js';
+import { CollisionSystem } from './collisionSystem.js';
 import {
     ASTEROID_SIZE,
     CONSTANTS,
@@ -9,7 +10,7 @@ import {
     nextControlScheme,
     rgba
 } from './constants.js';
-import { Asteroid, Jugador, Laser, Ufo } from './entities.js';
+import { Asteroid, Laser, Player, Ufo } from './entities.js';
 import { renderHud } from './hudRenderer.js';
 import { Keyboard } from './input.js';
 import { Particle } from './particle.js';
@@ -34,6 +35,7 @@ export class GameState {
         const storedBest = highScoreStore ? highScoreStore.getTopScore() : 0;
         this.scoreManager = new ScoreManager(Math.max(0, highScore || 0, storedBest));
         this.waveManager = new WaveManager();
+        this.collisionSystem = new CollisionSystem();
         this.leaderboardRank = 0;
 
         this.paused = false;
@@ -48,15 +50,16 @@ export class GameState {
         this.shakeFrames = 0;
         this.shakeMagnitude = 0;
 
-        this.movingObj = [];
-        this.explosiones = [];
+        this.movingObjects = [];
+        this.updateSnapshot = [];
+        this.explosions = [];
         this.particles = [];
         this.powerUps = [];
         this.floatingTexts = [];
 
         const shipTex = Assets[this.shipStyle.shipKey];
-        this.player = new Jugador(
-            new Vector2D(CONSTANTS.WIDTH / 2 - Jugador.SHIP_SIZE / 2, CONSTANTS.HEIGHT / 2 - Jugador.SHIP_SIZE / 2),
+        this.player = new Player(
+            new Vector2D(CONSTANTS.WIDTH / 2 - Player.SHIP_SIZE / 2, CONSTANTS.HEIGHT / 2 - Player.SHIP_SIZE / 2),
             new Vector2D(),
             this.shipStyle.maxSpeed,
             shipTex,
@@ -64,11 +67,11 @@ export class GameState {
             this.shipStyle,
             this.controlScheme
         );
-        this.movingObj.push(this.player);
+        this.movingObjects.push(this.player);
         this.startWave();
     }
 
-    get puntaje() { return this.scoreManager.score; }
+    get score() { return this.scoreManager.score; }
     get highScore() { return this.scoreManager.highScore; }
     get newHighScore() { return this.scoreManager.newHighScore; }
     get wave() { return this.waveManager.wave; }
@@ -84,15 +87,15 @@ export class GameState {
     forcePause() {
         if (!this.gameOver && !this.paused) {
             this.paused = true;
-            Sonidos.stopThruster();
+            SoundManager.stopThruster();
         }
     }
 
-    addScore(valor) {
+    addScore(value) {
         if (this.gameOver || this.lives <= 0) {
             return;
         }
-        const earned = this.scoreManager.addScore(valor, this.movingObj.includes(this.player));
+        const earned = this.scoreManager.addScore(value, Boolean(this.player && !this.player.dead));
         this.grantExtraLives(earned);
     }
 
@@ -100,7 +103,7 @@ export class GameState {
         for (let i = 0; i < earned; i++) {
             if (this.lives < GameState.MAX_LIVES) {
                 this.lives++;
-                Sonidos.play('extraLife');
+                SoundManager.play('extraLife');
                 this.floatingTexts.push({
                     x: CONSTANTS.WIDTH / 2,
                     y: 125,
@@ -152,11 +155,11 @@ export class GameState {
         const activeRun = !this.gameOver && this.lives > 0;
         let award = null;
         if (activeRun) {
-            award = this.scoreManager.registerKill(basePoints, this.movingObj.includes(this.player));
+            award = this.scoreManager.registerKill(basePoints, Boolean(this.player && !this.player.dead));
             this.grantExtraLives(award.extraLivesEarned);
         }
 
-        Sonidos.play('explosion');
+        SoundManager.play('explosion');
         const count = size === ASTEROID_SIZE.BIG ? 18 : size === ASTEROID_SIZE.MED ? 13 : 9;
         const shake = size === ASTEROID_SIZE.BIG ? 6.0 : size === ASTEROID_SIZE.MED ? 4.0 : 2.5;
         this.triggerShake(8, shake);
@@ -187,11 +190,11 @@ export class GameState {
         const activeRun = !this.gameOver && this.lives > 0;
         let award = null;
         if (activeRun) {
-            award = this.scoreManager.registerKill(ScoreManager.UFO_BASE_SCORE, this.movingObj.includes(this.player));
+            award = this.scoreManager.registerKill(ScoreManager.UFO_BASE_SCORE, Boolean(this.player && !this.player.dead));
             this.grantExtraLives(award.extraLivesEarned);
         }
 
-        Sonidos.play('explosion');
+        SoundManager.play('explosion');
         this.triggerShake(12, 8.0);
         const ufoSparks = [
             { r: 245, g: 90, b: 255 },
@@ -218,7 +221,7 @@ export class GameState {
     }
 
     onShieldAbsorb(center) {
-        Sonidos.play('powerUp');
+        SoundManager.play('powerUp');
         this.triggerShake(6, 4.0);
         const shieldSparks = [
             { r: 90, g: 235, b: 255 },
@@ -273,14 +276,14 @@ export class GameState {
         const fragBoost = newSize === ASTEROID_SIZE.TINY ? 1.25 : newSize === ASTEROID_SIZE.SMALL ? 1.12 : 1.0;
         const parentCenter = asteroid.getCenter();
 
-        for (let i = 0; i < size.cantidad; i++) {
+        for (let i = 0; i < size.fragmentCount; i++) {
             const childTex = textures[Math.floor(Math.random() * textures.length)];
             const childPos = new Vector2D(parentCenter.x - childTex.width / 2, parentCenter.y - childTex.height / 2);
-            this.movingObj.push(
+            this.movingObjects.push(
                 new Asteroid(
                     childPos,
-                    new Vector2D(0, 1).setDireccion(Math.random() * Math.PI * 2),
-                    (CONSTANTS.VASTE * Math.random() + 1) * speedScale * fragBoost,
+                    new Vector2D(0, 1).setDirection(Math.random() * Math.PI * 2),
+                    (CONSTANTS.ASTEROID_BASE_SPEED * Math.random() + 1) * speedScale * fragBoost,
                     childTex,
                     this,
                     newSize
@@ -301,18 +304,18 @@ export class GameState {
     startWave() {
         const count = this.waveManager.startNextWave();
         if (this.waveManager.wave > 1) {
-            Sonidos.play('wave');
+            SoundManager.play('wave');
         }
         const speedScale = this.waveManager.getWaveSpeedMultiplier();
         for (let i = 0; i < count; i++) {
-            const textura = Assets.met_g[Math.floor(Math.random() * Assets.met_g.length)];
-            const pos = this.findSafeEdgeSpawn(textura.width, textura.height);
-            this.movingObj.push(
+            const texture = Assets.met_g[Math.floor(Math.random() * Assets.met_g.length)];
+            const pos = this.findSafeEdgeSpawn(texture.width, texture.height);
+            this.movingObjects.push(
                 new Asteroid(
                     pos,
-                    new Vector2D(0, 1).setDireccion(Math.random() * Math.PI * 2),
-                    (CONSTANTS.VASTE * Math.random() + 1) * speedScale,
-                    textura,
+                    new Vector2D(0, 1).setDirection(Math.random() * Math.PI * 2),
+                    (CONSTANTS.ASTEROID_BASE_SPEED * Math.random() + 1) * speedScale,
+                    texture,
                     this,
                     ASTEROID_SIZE.BIG
                 )
@@ -321,23 +324,27 @@ export class GameState {
     }
 
     hasActiveUfo() {
-        return this.movingObj.some((obj) => obj instanceof Ufo);
+        for (let i = 0, n = this.movingObjects.length; i < n; i++) {
+            const obj = this.movingObjects[i];
+            if (!obj.dead && obj instanceof Ufo) return true;
+        }
+        return false;
     }
 
-    playExplosion(posicion) {
-        this.explosiones.push(new Animacion(Assets.expl, 45, new Vector2D(posicion.x, posicion.y)));
+    playExplosion(position) {
+        this.explosions.push(new Animation(Assets.expl, 45, new Vector2D(position.x, position.y)));
     }
 
     clearActiveLasers() {
-        for (let i = this.movingObj.length - 1; i >= 0; i--) {
-            if (this.movingObj[i] instanceof Laser) {
-                this.movingObj[i].dead = true;
-                this.movingObj.splice(i, 1);
+        for (let i = this.movingObjects.length - 1; i >= 0; i--) {
+            if (this.movingObjects[i] instanceof Laser) {
+                this.movingObjects[i].dead = true;
+                this.movingObjects.splice(i, 1);
             }
         }
     }
 
-    restarVida() {
+    loseLife() {
         if (this.lives > 0) this.lives--;
     }
 
@@ -346,7 +353,7 @@ export class GameState {
             if (Keyboard.pausePressed || Keyboard.escapePressed) {
                 this.paused = !this.paused;
                 if (this.paused) {
-                    Sonidos.stopThruster();
+                    SoundManager.stopThruster();
                 }
                 return;
             }
@@ -355,9 +362,9 @@ export class GameState {
                     this.controlScheme = nextControlScheme(this.controlScheme);
                     saveControlScheme(this.controlScheme);
                     if (this.player) this.player.controlScheme = this.controlScheme;
-                    Sonidos.play('disparo');
+                    SoundManager.play('disparo');
                 } else if (Keyboard.enterPressed || Keyboard.titlePressed) {
-                    Sonidos.stopThruster();
+                    SoundManager.stopThruster();
                     this.returnToTitle = true;
                 }
                 return;
@@ -374,8 +381,8 @@ export class GameState {
         if (this.waveManager.shouldSpawnUfo(this.gameOver, this.hasActiveUfo())) {
             const fromLeft = Math.random() < 0.5;
             const y = 90 + Math.random() * (CONSTANTS.HEIGHT - 200);
-            this.movingObj.push(new Ufo(fromLeft, y, this.waveManager.wave, this));
-            Sonidos.play('ufoEnter');
+            this.movingObjects.push(new Ufo(fromLeft, y, this.waveManager.wave, this));
+            SoundManager.play('ufoEnter');
             this.floatingTexts.push({
                 x: CONSTANTS.WIDTH / 2,
                 y: 92,
@@ -386,16 +393,24 @@ export class GameState {
             });
         }
 
-        const snapshot = this.movingObj.slice();
-        for (const obj of snapshot) {
+        // Reuse snapshot array to avoid per-frame array allocations
+        this.updateSnapshot.length = this.movingObjects.length;
+        for (let i = 0, n = this.movingObjects.length; i < n; i++) {
+            this.updateSnapshot[i] = this.movingObjects[i];
+        }
+        for (let i = 0, n = this.updateSnapshot.length; i < n; i++) {
+            const obj = this.updateSnapshot[i];
             if (!obj.dead) {
                 obj.update();
             }
         }
 
-        for (let i = this.explosiones.length - 1; i >= 0; i--) {
-            this.explosiones[i].update();
-            if (!this.explosiones[i].isRunning()) this.explosiones.splice(i, 1);
+        this.collisionSystem.resolve(this.movingObjects, this.player, this);
+        this.compactDeadObjects();
+
+        for (let i = this.explosions.length - 1; i >= 0; i--) {
+            this.explosions[i].update();
+            if (!this.explosions[i].isRunning()) this.explosions.splice(i, 1);
         }
 
         for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -410,8 +425,8 @@ export class GameState {
                 this.powerUps.splice(i, 1);
                 continue;
             }
-            if (!this.gameOver && this.player && this.movingObj.includes(this.player)) {
-                const dist = pu.getCenter().subtract(this.player.getCenter()).getMagni();
+            if (!this.gameOver && this.player && !this.player.dead) {
+                const dist = pu.getCenter().subtract(this.player.getCenter()).getMagnitude();
                 if (dist < POWERUP_RADIUS + 26) {
                     this.applyPowerUp(pu);
                     this.powerUps.splice(i, 1);
@@ -431,9 +446,24 @@ export class GameState {
             return;
         }
 
-        if (!this.movingObj.some((obj) => obj instanceof Asteroid)) {
+        if (!this.movingObjects.some((obj) => obj instanceof Asteroid)) {
             this.startWave();
         }
+    }
+
+    compactDeadObjects() {
+        let writeIdx = 0;
+        const n = this.movingObjects.length;
+        for (let readIdx = 0; readIdx < n; readIdx++) {
+            const obj = this.movingObjects[readIdx];
+            if (!obj.dead) {
+                if (writeIdx !== readIdx) {
+                    this.movingObjects[writeIdx] = obj;
+                }
+                writeIdx++;
+            }
+        }
+        this.movingObjects.length = writeIdx;
     }
 
     updateGameOverState() {
@@ -442,8 +472,8 @@ export class GameState {
             this.gameOverTime = performance.now();
             this.restartArmed = false;
             this.clearActiveLasers();
-            Sonidos.play('gameOver');
-            if (this.highScoreStore && this.highScoreStore.qualifies(this.puntaje, this.wave)) {
+            SoundManager.play('gameOver');
+            if (this.highScoreStore && this.highScoreStore.qualifies(this.score, this.wave)) {
                 this.enteringName = true;
                 const prev = this.highScoreStore.getLastPlayerName();
                 this.pilotNameInput = prev || '';
@@ -469,12 +499,12 @@ export class GameState {
                 }
                 if (Keyboard.enterPressed || Keyboard.escapePressed) {
                     const chosenName = Keyboard.escapePressed ? 'PILOT' : this.pilotNameInput;
-                    this.leaderboardRank = this.highScoreStore.record(chosenName, this.puntaje, this.wave, this.shipStyle);
+                    this.leaderboardRank = this.highScoreStore.record(chosenName, this.score, this.wave, this.shipStyle);
                     this.scoreManager.syncHighScore(this.highScoreStore.getTopScore());
                     this.enteringName = false;
                     this.restartArmed = false;
                     this.gameOverTime = performance.now();
-                    Sonidos.play('powerUp');
+                    SoundManager.play('powerUp');
                 }
             }
         } else {
@@ -494,7 +524,7 @@ export class GameState {
     }
 
     applyPowerUp(pu) {
-        Sonidos.play('powerUp');
+        SoundManager.play('powerUp');
         if (pu.type.id === 'SHIELD') this.player.activateShield();
         else if (pu.type.id === 'RAPID_FIRE') this.player.activateRapidFire();
         else if (pu.type.id === 'SPREAD_SHOT') this.player.activateSpreadShot();
@@ -514,8 +544,8 @@ export class GameState {
     }
 
     getPlayerVelocity() {
-        if (this.player && this.movingObj.includes(this.player)) {
-            return this.player.velocidad;
+        if (this.player && !this.player.dead) {
+            return this.player.velocity;
         }
         return new Vector2D(0, 0);
     }
@@ -525,7 +555,6 @@ export class GameState {
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
 
-        // Camera shake for gameplay world only
         ctx.save();
         if (this.shakeFrames > 0 && !this.paused) {
             const dx = (Math.random() * 2 - 1) * this.shakeMagnitude;
@@ -535,8 +564,8 @@ export class GameState {
 
         for (let i = 0; i < this.powerUps.length; i++) this.powerUps[i].draw(ctx);
         for (let i = 0; i < this.particles.length; i++) this.particles[i].draw(ctx);
-        for (let i = 0; i < this.movingObj.length; i++) this.movingObj[i].draw(ctx);
-        for (let i = 0; i < this.explosiones.length; i++) this.explosiones[i].draw(ctx);
+        for (let i = 0; i < this.movingObjects.length; i++) this.movingObjects[i].draw(ctx);
+        for (let i = 0; i < this.explosions.length; i++) this.explosions[i].draw(ctx);
 
         ctx.font = Assets.fontSmall;
         for (let i = 0; i < this.floatingTexts.length; i++) {

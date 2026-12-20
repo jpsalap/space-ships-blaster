@@ -63,14 +63,14 @@ Press **`C`** on the Title Screen or inside the Pause Menu to switch between **3
 ### IntelliJ IDEA
 1. Clone the repository and open the folder in IntelliJ IDEA.
 2. Go to **File → Project Structure → Project** and set the **SDK** to any installed JDK 8+ (`recursos/` is already marked as a Resources Root in `Space_ships.iml`).
-3. Run `main.ventana`.
+3. Run `main.GameWindow`.
 
 ### Command Line (macOS / Linux)
 ```bash
 mkdir -p out/production/Space_ships
 javac -encoding UTF-8 -d out/production/Space_ships $(find src -name '*.java')
 cp -R recursos/. out/production/Space_ships/
-java -cp out/production/Space_ships main.ventana
+java -cp out/production/Space_ships main.GameWindow
 ```
 
 ## Standalone Releases (GitHub Actions)
@@ -90,10 +90,10 @@ This repository includes a multi-platform release workflow ([.github/workflows/r
 ```text
 Space_ships/
 ├── src/
-│   ├── main/           # Entry point, game loop (ventana), audio (Sonidos) & leaderboard (HighScoreStore)
-│   ├── states/         # TitleScreen (starfighter picker & scores) & Estado_juego (waves, HUD, combos, pause)
-│   ├── GameObjects/    # Jugador, ShipStyle, Ufo, PowerUp, Asteroid, Laser, Moving_obj, Constantes & Crono
-│   ├── graphics/       # Starfield, Particle, Assets, Loader & centered Animacion
+│   ├── main/           # Entry point, game loop (GameWindow), audio (SoundManager) & leaderboard (HighScoreStore)
+│   ├── states/         # TitleScreen, GameState, ScoreManager, WaveManager, CollisionSystem & HudRenderer
+│   ├── GameObjects/    # Player, ShipStyle, Ufo, PowerUp, Asteroid, Laser, MovingObject, Constants & FrameTimer
+│   ├── graphics/       # Starfield, Particle, Assets, Loader & centered Animation
 │   ├── input/          # Synchronized Keyboard listener (WASD/Arrows + focus-loss safety)
 │   └── math/           # 2D vector math utilities (Vector2D)
 ├── recursos/

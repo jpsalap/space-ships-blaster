@@ -1,6 +1,6 @@
 package states;
 
-import GameObjects.Constantes;
+import GameObjects.Constants;
 import math.Vector2D;
 
 public final class WaveManager {
@@ -50,13 +50,13 @@ public final class WaveManager {
     }
 
     public static double wrappedDistance(double x1, double y1, double x2, double y2) {
-        double dx = Math.abs(x1 - x2) % Constantes.WIDTH;
-        if (dx > Constantes.WIDTH * 0.5) {
-            dx = Constantes.WIDTH - dx;
+        double dx = Math.abs(x1 - x2) % Constants.WIDTH;
+        if (dx > Constants.WIDTH * 0.5) {
+            dx = Constants.WIDTH - dx;
         }
-        double dy = Math.abs(y1 - y2) % Constantes.HEIGHT;
-        if (dy > Constantes.HEIGHT * 0.5) {
-            dy = Constantes.HEIGHT - dy;
+        double dy = Math.abs(y1 - y2) % Constants.HEIGHT;
+        if (dy > Constants.HEIGHT * 0.5) {
+            dy = Constants.HEIGHT - dy;
         }
         return Math.hypot(dx, dy);
     }
@@ -64,7 +64,7 @@ public final class WaveManager {
     public Vector2D findSafeEdgeSpawn(int spriteW, int spriteH, Vector2D playerCenter) {
         Vector2D center = (playerCenter != null)
             ? playerCenter
-            : new Vector2D(Constantes.WIDTH / 2.0, Constantes.HEIGHT / 2.0);
+            : new Vector2D(Constants.WIDTH / 2.0, Constants.HEIGHT / 2.0);
         Vector2D best = new Vector2D(0, 0);
         double bestDist = -1;
 
@@ -72,17 +72,17 @@ public final class WaveManager {
             int edge = (int) (Math.random() * 4);
             double x, y;
             if (edge == 0) {
-                x = Math.random() * Constantes.WIDTH;
+                x = Math.random() * Constants.WIDTH;
                 y = -spriteH * 0.5;
             } else if (edge == 1) {
-                x = Math.random() * Constantes.WIDTH;
-                y = Constantes.HEIGHT - spriteH * 0.5;
+                x = Math.random() * Constants.WIDTH;
+                y = Constants.HEIGHT - spriteH * 0.5;
             } else if (edge == 2) {
                 x = -spriteW * 0.5;
-                y = Math.random() * Constantes.HEIGHT;
+                y = Math.random() * Constants.HEIGHT;
             } else {
-                x = Constantes.WIDTH - spriteW * 0.5;
-                y = Math.random() * Constantes.HEIGHT;
+                x = Constants.WIDTH - spriteW * 0.5;
+                y = Math.random() * Constants.HEIGHT;
             }
             double d = wrappedDistance(x + spriteW / 2.0, y + spriteH / 2.0, center.getX(), center.getY());
             if (d >= SAFE_SPAWN_MIN_DISTANCE) {

@@ -1,125 +1,54 @@
 import { Assets, createRadialGlowSprite } from './assets.js';
-import { Sonidos } from './audio.js';
+import { SoundManager } from './audio.js';
 import { ASTEROID_SIZE, CONSTANTS, SHIP_STYLES, brighter, rgba } from './constants.js';
-import { Crono } from './crono.js';
 import { Keyboard, MouseInput } from './input.js';
+import { FrameTimer } from './timer.js';
 import { Vector2D } from './vector2d.js';
 
-export class MovingObj {
-    constructor(posicion, velocidad, maxV, textura, gameState) {
-        this.posicion = posicion;
-        this.velocidad = velocidad;
-        this.maxV = maxV;
-        this.textura = textura;
+export class MovingObject {
+    constructor(position, velocity, maxSpeed, texture, gameState) {
+        this.position = position;
+        this.velocity = velocity;
+        this.maxSpeed = maxSpeed;
+        this.texture = texture;
         this.gameState = gameState;
-        this.width = textura ? textura.width : 0;
-        this.height = textura ? textura.height : 0;
-        this.angulo = 0;
+        this.width = texture ? texture.width : 0;
+        this.height = texture ? texture.height : 0;
+        this.angle = 0;
         this.dead = false;
     }
 
+    getCollisionRadius() {
+        return Math.min(this.width, this.height) * 0.46;
+    }
+
     getCenterX() {
-        return this.posicion.x + this.width * 0.5;
+        return this.position.x + this.width * 0.5;
     }
 
     getCenterY() {
-        return this.posicion.y + this.height * 0.5;
+        return this.position.y + this.height * 0.5;
     }
 
     getCenter() {
         return new Vector2D(this.getCenterX(), this.getCenterY());
     }
 
-    collidesWith() {
-        if (this.dead) return;
-        const list = this.gameState.movingObj;
-        const selfCx = this.getCenterX();
-        const selfCy = this.getCenterY();
-        const selfIsUfo = this instanceof Ufo;
-        let radiusB = this instanceof Jugador
-            ? Math.min(this.width, this.height) * 0.36
-            : Math.min(this.width, this.height) * 0.46;
-        if (this instanceof Laser && this.fromEnemy) radiusB = 7;
-
-        for (let i = list.length - 1; i >= 0; i--) {
-            if (this.dead) break;
-            if (i >= list.length) continue;
-            const m = list[i];
-            if (m === this || m.dead) continue;
-
-            let dx = Math.abs(m.getCenterX() - selfCx);
-            let dy = Math.abs(m.getCenterY() - selfCy);
-            if (!selfIsUfo && !(m instanceof Ufo)) {
-                dx %= CONSTANTS.WIDTH;
-                if (dx > CONSTANTS.WIDTH * 0.5) dx = CONSTANTS.WIDTH - dx;
-                dy %= CONSTANTS.HEIGHT;
-                if (dy > CONSTANTS.HEIGHT * 0.5) dy = CONSTANTS.HEIGHT - dy;
-            }
-            let radiusA = m instanceof Jugador
-                ? Math.min(m.width, m.height) * 0.36
-                : Math.min(m.width, m.height) * 0.46;
-            if (m instanceof Laser && m.fromEnemy) radiusA = 7;
-
-            const sumR = radiusA + radiusB;
-            if (dx < sumR && dy < sumR && dx * dx + dy * dy < sumR * sumR) {
-                this.objectCollision(m, this);
-            }
-        }
-    }
-
-    objectCollision(a, b) {
-        if (a instanceof Asteroid && b instanceof Asteroid) return;
-        if (a instanceof Laser && b instanceof Laser) return;
-        if ((a instanceof Ufo && b instanceof Asteroid) || (a instanceof Asteroid && b instanceof Ufo)) return;
-
-        if (a instanceof Laser) {
-            if (!a.fromEnemy && b instanceof Jugador) return;
-            if (a.fromEnemy && (b instanceof Ufo || b instanceof Asteroid)) return;
-        }
-        if (b instanceof Laser) {
-            if (!b.fromEnemy && a instanceof Jugador) return;
-            if (b.fromEnemy && (a instanceof Ufo || a instanceof Asteroid)) return;
-        }
-
-        if (a instanceof Jugador && (a.spawning || a.isDashing())) return;
-        if (b instanceof Jugador && (b.spawning || b.isDashing())) return;
-
-        if (a instanceof Jugador && a.hasShield()) {
-            this.gameState.onShieldAbsorb(b.getCenter());
-            b.destroy();
-            return;
-        }
-        if (b instanceof Jugador && b.hasShield()) {
-            this.gameState.onShieldAbsorb(a.getCenter());
-            a.destroy();
-            return;
-        }
-
-        const impactCenter = a instanceof Laser
-            ? b.getCenter()
-            : b instanceof Laser
-                ? a.getCenter()
-                : this.getCenter();
-        this.gameState.playExplosion(impactCenter);
-        a.destroy();
-        b.destroy();
-    }
-
     destroy() {
         this.dead = true;
-        const idx = this.gameState.movingObj.indexOf(this);
-        if (idx !== -1) {
-            this.gameState.movingObj.splice(idx, 1);
-        }
     }
 }
 
-export class Laser extends MovingObj {
-    constructor(posicion, velocidad, maxV, angulo, textura, gameState, fromEnemy = false) {
-        super(posicion, velocidad, maxV, textura, gameState);
-        this.angulo = angulo;
-        this.velocidad = velocidad.scale(maxV);
+export class Laser extends MovingObject {
+    constructor(position, velocity, maxSpeed, angle, texture, gameState, fromEnemy = false) {
+        super(position, velocity, maxSpeed, texture, gameState);
+        this.angle = angle;
+        this.velocity = velocity.scale(maxSpeed);
         this.fromEnemy = fromEnemy;
+    }
+
+    getCollisionRadius() {
+        return this.fromEnemy ? 7 : super.getCollisionRadius();
     }
 
     update() {
@@ -127,44 +56,42 @@ export class Laser extends MovingObj {
             this.destroy();
             return;
         }
-        this.posicion = this.posicion.add(this.velocidad);
+        this.position = this.position.add(this.velocity);
         if (
-            this.posicion.x < -20 ||
-            this.posicion.x > CONSTANTS.WIDTH + 20 ||
-            this.posicion.y < -20 ||
-            this.posicion.y > CONSTANTS.HEIGHT + 20
+            this.position.x < -20 ||
+            this.position.x > CONSTANTS.WIDTH + 20 ||
+            this.position.y < -20 ||
+            this.position.y > CONSTANTS.HEIGHT + 20
         ) {
             this.destroy();
-            return;
         }
-        this.collidesWith();
     }
 
     draw(ctx) {
         if (this.fromEnemy) {
             const orb = Assets.enemyPlasmaOrb;
             if (orb) {
-                ctx.drawImage(orb, Math.floor(this.posicion.x - orb.width / 2), Math.floor(this.posicion.y - orb.height / 2));
+                ctx.drawImage(orb, Math.floor(this.position.x - orb.width / 2), Math.floor(this.position.y - orb.height / 2));
             }
             return;
         }
         ctx.save();
-        ctx.translate(this.posicion.x, this.posicion.y);
-        ctx.rotate(this.angulo);
-        ctx.drawImage(this.textura, -this.width / 2, -this.height / 2);
+        ctx.translate(this.position.x, this.position.y);
+        ctx.rotate(this.angle);
+        ctx.drawImage(this.texture, -this.width / 2, -this.height / 2);
         ctx.restore();
     }
 
     getCenterX() {
-        return this.posicion.x;
+        return this.position.x;
     }
 
     getCenterY() {
-        return this.posicion.y;
+        return this.position.y;
     }
 
     getCenter() {
-        return new Vector2D(this.posicion.x, this.posicion.y);
+        return new Vector2D(this.position.x, this.position.y);
     }
 }
 
@@ -188,54 +115,54 @@ function computeSpinSpeed(size) {
     return dir * (min + Math.random() * (max - min));
 }
 
-export class Asteroid extends MovingObj {
-    constructor(posicion, velocidad, maxV, textura, gameState, size) {
-        super(posicion, velocidad, maxV, textura, gameState);
+export class Asteroid extends MovingObject {
+    constructor(position, velocity, maxSpeed, texture, gameState, size) {
+        super(position, velocity, maxSpeed, texture, gameState);
         this.size = size;
-        this.velocidad = velocidad.scale(maxV);
-        this.angulo = Math.random() * Math.PI * 2;
+        this.velocity = velocity.scale(maxSpeed);
+        this.angle = Math.random() * Math.PI * 2;
         this.spinSpeed = computeSpinSpeed(size);
     }
 
     destroy() {
         if (this.dead) return;
-        const points = this.size ? this.size.points : CONSTANTS.ASTEROID_SCORE;
+        super.destroy();
+        const points = this.size ? this.size.points : CONSTANTS.ASTEROID_BASE_SCORE;
         this.gameState.divideAsteroid(this);
         this.gameState.onAsteroidDestroyed(this.getCenter(), this.size, points);
-        super.destroy();
     }
 
     update() {
-        this.posicion = this.posicion.add(this.velocidad);
-        const cx = this.posicion.x + this.width / 2;
-        const cy = this.posicion.y + this.height / 2;
-        if (cx >= CONSTANTS.WIDTH) this.posicion.x -= CONSTANTS.WIDTH;
-        else if (cx < 0) this.posicion.x += CONSTANTS.WIDTH;
-        if (cy >= CONSTANTS.HEIGHT) this.posicion.y -= CONSTANTS.HEIGHT;
-        else if (cy < 0) this.posicion.y += CONSTANTS.HEIGHT;
-        this.angulo += this.spinSpeed;
+        this.position = this.position.add(this.velocity);
+        const cx = this.position.x + this.width / 2;
+        const cy = this.position.y + this.height / 2;
+        if (cx >= CONSTANTS.WIDTH) this.position.x -= CONSTANTS.WIDTH;
+        else if (cx < 0) this.position.x += CONSTANTS.WIDTH;
+        if (cy >= CONSTANTS.HEIGHT) this.position.y -= CONSTANTS.HEIGHT;
+        else if (cy < 0) this.position.y += CONSTANTS.HEIGHT;
+        this.angle += this.spinSpeed;
     }
 
     draw(ctx) {
         const dxOffsets = [-CONSTANTS.WIDTH, 0, CONSTANTS.WIDTH];
         const dyOffsets = [-CONSTANTS.HEIGHT, 0, CONSTANTS.HEIGHT];
         for (const dx of dxOffsets) {
-            const rx = this.posicion.x + dx;
+            const rx = this.position.x + dx;
             if (rx + this.width < 0 || rx > CONSTANTS.WIDTH) continue;
             for (const dy of dyOffsets) {
-                const ry = this.posicion.y + dy;
+                const ry = this.position.y + dy;
                 if (ry + this.height < 0 || ry > CONSTANTS.HEIGHT) continue;
                 ctx.save();
                 ctx.translate(rx + this.width / 2, ry + this.height / 2);
-                ctx.rotate(this.angulo);
-                ctx.drawImage(this.textura, -this.width / 2, -this.height / 2);
+                ctx.rotate(this.angle);
+                ctx.drawImage(this.texture, -this.width / 2, -this.height / 2);
                 ctx.restore();
             }
         }
     }
 }
 
-export class Ufo extends MovingObj {
+export class Ufo extends MovingObject {
     constructor(fromLeft, y, waveNumber, gameState) {
         const ufoTex = Assets.ufo;
         super(
@@ -252,21 +179,21 @@ export class Ufo extends MovingObj {
         this.waveNumber = waveNumber;
         this.fireInterval = Math.max(42, 96 - (waveNumber - 3) * 9);
         this.fireTimer = 40 + Math.floor(Math.random() * 30);
-        this.velocidad = this.velocidad.scale(this.maxV);
+        this.velocity = this.velocity.scale(this.maxSpeed);
     }
 
     update() {
         this.wavePhase += this.waveFreq;
-        this.posicion.x += this.velocidad.x;
+        this.position.x += this.velocity.x;
         let ny = this.baseY + Math.sin(this.wavePhase) * this.waveAmplitude;
         ny = Math.max(55, Math.min(CONSTANTS.HEIGHT - this.height - 45, ny));
-        this.posicion.y = ny;
+        this.position.y = ny;
 
-        if (this.velocidad.x > 0 && this.posicion.x > CONSTANTS.WIDTH + 20) {
+        if (this.velocity.x > 0 && this.position.x > CONSTANTS.WIDTH + 20) {
             super.destroy();
             return;
         }
-        if (this.velocidad.x < 0 && this.posicion.x < -this.width - 20) {
+        if (this.velocity.x < 0 && this.position.x < -this.width - 20) {
             super.destroy();
             return;
         }
@@ -276,20 +203,18 @@ export class Ufo extends MovingObj {
             this.fireAtPlayer();
             this.fireTimer = this.fireInterval;
         }
-
-        this.collidesWith();
     }
 
     fireAtPlayer() {
         const target = this.gameState.player;
-        if (!target || !this.gameState.movingObj.includes(target)) return;
+        if (!target || target.dead) return;
         const toPlayer = target.getCenter().subtract(this.getCenter());
         let aimAngle = Math.atan2(toPlayer.y, toPlayer.x);
         const spread = Math.max(0.04, 0.22 - (this.waveNumber - 3) * 0.035);
         aimAngle += (Math.random() * 2 - 1) * spread;
         const dir = new Vector2D(Math.cos(aimAngle), Math.sin(aimAngle));
         const boltSpeed = 6.8 + Math.min(3.2, (this.waveNumber - 3) * 0.4);
-        this.gameState.movingObj.push(
+        this.gameState.movingObjects.push(
             new Laser(
                 this.getCenter().add(dir.scale(this.width * 0.45)),
                 dir,
@@ -300,17 +225,17 @@ export class Ufo extends MovingObj {
                 true
             )
         );
-        Sonidos.play('ufoLaser');
+        SoundManager.play('ufoLaser');
     }
 
     destroy() {
         if (this.dead) return;
-        this.gameState.onUfoDestroyed(this.getCenter());
         super.destroy();
+        this.gameState.onUfoDestroyed(this.getCenter());
     }
 
     draw(ctx) {
-        ctx.drawImage(this.textura, Math.floor(this.posicion.x), Math.floor(this.posicion.y));
+        ctx.drawImage(this.texture, Math.floor(this.position.x), Math.floor(this.position.y));
     }
 }
 
@@ -321,17 +246,17 @@ function wrapAngle(a) {
     return r;
 }
 
-export class Jugador extends MovingObj {
+export class Player extends MovingObject {
     static SHIP_SIZE = 44;
     static POWERUP_DURATION = 360;
     static DASH_DURATION = 10;
     static DASH_COOLDOWN = 450;
 
-    constructor(posicion, velocidad, maxV, textura, gameState, shipStyle, controlScheme) {
+    constructor(position, velocity, maxSpeed, texture, gameState, shipStyle, controlScheme) {
         const style = shipStyle || SHIP_STYLES[0];
-        super(posicion, velocidad, style.maxSpeed, textura, gameState);
-        this.width = Jugador.SHIP_SIZE;
-        this.height = Jugador.SHIP_SIZE;
+        super(position, velocity, style.maxSpeed, texture, gameState);
+        this.width = Player.SHIP_SIZE;
+        this.height = Player.SHIP_SIZE;
         this.shipStyle = style;
         this.controlScheme = controlScheme;
 
@@ -343,12 +268,12 @@ export class Jugador extends MovingObj {
         this.plumeInnerActive = 'rgba(255, 255, 255, 0.961)';
         this.plumeInnerIdle = 'rgba(255, 255, 255, 0.667)';
 
-        this.direccion = new Vector2D(0, -1);
-        this.aceleracion = new Vector2D();
-        this.acelerando = false;
-        this.firerate = new Crono();
-        this.spawningTime = new Crono();
-        this.titilar = new Crono();
+        this.direction = new Vector2D(0, -1);
+        this.acceleration = new Vector2D();
+        this.accelerating = false;
+        this.fireRateTimer = new FrameTimer();
+        this.spawningTimer = new FrameTimer();
+        this.blinkTimer = new FrameTimer();
         this.spawning = false;
         this.visible = true;
         this.flameTick = 0;
@@ -364,9 +289,13 @@ export class Jugador extends MovingObj {
         this.afterimages = [];
     }
 
-    activateShield() { this.shieldFrames = Jugador.POWERUP_DURATION; }
-    activateRapidFire() { this.rapidFireFrames = Jugador.POWERUP_DURATION; }
-    activateSpreadShot() { this.spreadShotFrames = Jugador.POWERUP_DURATION; }
+    getCollisionRadius() {
+        return Math.min(this.width, this.height) * 0.36;
+    }
+
+    activateShield() { this.shieldFrames = Player.POWERUP_DURATION; }
+    activateRapidFire() { this.rapidFireFrames = Player.POWERUP_DURATION; }
+    activateSpreadShot() { this.spreadShotFrames = Player.POWERUP_DURATION; }
 
     hasShield() { return this.shieldFrames > 0; }
     hasRapidFire() { return this.rapidFireFrames > 0; }
@@ -374,11 +303,11 @@ export class Jugador extends MovingObj {
     isDashing() { return this.dashFrames > 0; }
     isDashReady() { return this.dashCooldown <= 0 && this.dashFrames <= 0; }
 
-    getShieldRatio() { return this.shieldFrames / Jugador.POWERUP_DURATION; }
-    getRapidFireRatio() { return this.rapidFireFrames / Jugador.POWERUP_DURATION; }
-    getSpreadShotRatio() { return this.spreadShotFrames / Jugador.POWERUP_DURATION; }
+    getShieldRatio() { return this.shieldFrames / Player.POWERUP_DURATION; }
+    getRapidFireRatio() { return this.rapidFireFrames / Player.POWERUP_DURATION; }
+    getSpreadShotRatio() { return this.spreadShotFrames / Player.POWERUP_DURATION; }
     getDashCooldownRatio() {
-        return this.dashCooldown <= 0 ? 1.0 : 1.0 - this.dashCooldown / Jugador.DASH_COOLDOWN;
+        return this.dashCooldown <= 0 ? 1.0 : 1.0 - this.dashCooldown / Player.DASH_COOLDOWN;
     }
 
     update() {
@@ -395,68 +324,67 @@ export class Jugador extends MovingObj {
             }
         }
 
-        if (!this.spawningTime.isRunning()) {
+        if (!this.spawningTimer.isRunning()) {
             this.spawning = false;
             this.visible = true;
         }
-        if (this.spawning && !this.titilar.isRunning()) {
-            this.titilar.run(CONSTANTS.TITILAR);
+        if (this.spawning && !this.blinkTimer.isRunning()) {
+            this.blinkTimer.run(CONSTANTS.BLINK_MS);
             this.visible = !this.visible;
         }
 
         let thrustInput = false;
-        let thrustDir = this.direccion;
-        let dashTargetDir = this.direccion;
+        let thrustDir = this.direction;
+        let dashTargetDir = this.direction;
         let shootInput = Keyboard.shoot || Keyboard.shootPressed;
         let dashInput = Keyboard.dashPressed;
 
         if (this.controlScheme.id === 'CLASSIC') {
-            if (Keyboard.right) this.angulo += this.shipStyle.turnSpeed;
-            if (Keyboard.left) this.angulo -= this.shipStyle.turnSpeed;
-            this.direccion = this.direccion.setDireccion(this.angulo - Math.PI / 2);
+            if (Keyboard.right) this.angle += this.shipStyle.turnSpeed;
+            if (Keyboard.left) this.angle -= this.shipStyle.turnSpeed;
+            this.direction = this.direction.setDirection(this.angle - Math.PI / 2);
             thrustInput = Keyboard.up;
-            thrustDir = this.direccion;
-            dashTargetDir = this.direccion;
+            thrustDir = this.direction;
+            dashTargetDir = this.direction;
         } else if (this.controlScheme.id === 'DIRECT') {
             const ix = (Keyboard.right ? 1 : 0) - (Keyboard.left ? 1 : 0);
             const iy = (Keyboard.down ? 1 : 0) - (Keyboard.up ? 1 : 0);
             if (ix !== 0 || iy !== 0) {
-                const moveDir = new Vector2D(ix, iy).normalizar();
+                const moveDir = new Vector2D(ix, iy).normalize();
                 const targetAngle = Math.atan2(moveDir.y, moveDir.x) + Math.PI / 2;
-                const diff = wrapAngle(targetAngle - this.angulo);
+                const diff = wrapAngle(targetAngle - this.angle);
                 const maxStep = this.shipStyle.turnSpeed * 2.4;
                 if (Math.abs(diff) <= maxStep) {
-                    this.angulo = targetAngle;
+                    this.angle = targetAngle;
                 } else {
-                    this.angulo += Math.sign(diff) * maxStep;
+                    this.angle += Math.sign(diff) * maxStep;
                 }
                 thrustInput = true;
                 thrustDir = moveDir;
                 dashTargetDir = moveDir;
             }
-            this.direccion = this.direccion.setDireccion(this.angulo - Math.PI / 2);
+            this.direction = this.direction.setDirection(this.angle - Math.PI / 2);
             if (!thrustInput) {
-                dashTargetDir = this.direccion;
+                dashTargetDir = this.direction;
             }
         } else {
-            // MOUSE_AIM
             const center = this.getCenter();
             const dx = MouseInput.x - center.x;
             const dy = MouseInput.y - center.y;
             if (dx * dx + dy * dy > 16.0) {
-                this.angulo = Math.atan2(dy, dx) + Math.PI / 2;
+                this.angle = Math.atan2(dy, dx) + Math.PI / 2;
             }
-            this.direccion = this.direccion.setDireccion(this.angulo - Math.PI / 2);
+            this.direction = this.direction.setDirection(this.angle - Math.PI / 2);
 
             const ix = (Keyboard.right ? 1 : 0) - (Keyboard.left ? 1 : 0);
             const iy = (Keyboard.down ? 1 : 0) - (Keyboard.up ? 1 : 0);
             if (ix !== 0 || iy !== 0) {
-                const moveDir = new Vector2D(ix, iy).normalizar();
+                const moveDir = new Vector2D(ix, iy).normalize();
                 thrustInput = true;
                 thrustDir = moveDir;
                 dashTargetDir = moveDir;
             } else {
-                dashTargetDir = this.direccion;
+                dashTargetDir = this.direction;
             }
             shootInput = Keyboard.shoot || Keyboard.shootPressed || MouseInput.leftDown || MouseInput.leftPressed;
             dashInput = Keyboard.dashPressed || MouseInput.rightPressed;
@@ -464,15 +392,15 @@ export class Jugador extends MovingObj {
 
         // Trigger Warp Dash
         if (dashInput && this.dashCooldown <= 0 && this.dashFrames <= 0 && !this.spawning) {
-            this.dashFrames = Jugador.DASH_DURATION;
-            this.dashCooldown = Jugador.DASH_COOLDOWN;
+            this.dashFrames = Player.DASH_DURATION;
+            this.dashCooldown = Player.DASH_COOLDOWN;
             this.dashDir = new Vector2D(dashTargetDir.x, dashTargetDir.y);
-            Sonidos.play('dash');
+            SoundManager.play('dash');
             this.gameState.onPlayerDash(this.getCenter(), this.dashDir, this.shipStyle.accent);
         }
 
         // Fire laser(s)
-        if (shootInput && !this.firerate.isRunning() && !this.spawning) {
+        if (shootInput && !this.fireRateTimer.isRunning() && !this.spawning) {
             let cooldown = this.shipStyle.fireCooldownMs;
             if (this.rapidFireFrames > 0) {
                 cooldown = Math.max(45, Math.floor(cooldown / 2));
@@ -481,13 +409,13 @@ export class Jugador extends MovingObj {
             if (this.spreadShotFrames > 0) {
                 const offsets = [-0.16, 0.0, 0.16];
                 for (const off of offsets) {
-                    const a = this.angulo + off;
+                    const a = this.angle + off;
                     const d = new Vector2D(Math.cos(a - Math.PI / 2), Math.sin(a - Math.PI / 2));
-                    this.gameState.movingObj.unshift(
+                    this.gameState.movingObjects.unshift(
                         new Laser(
                             this.getCenter().add(d.scale(this.height * 0.52)),
                             d,
-                            CONSTANTS.VLASER,
+                            CONSTANTS.LASER_SPEED,
                             a,
                             laserTex,
                             this.gameState,
@@ -496,83 +424,82 @@ export class Jugador extends MovingObj {
                     );
                 }
             } else {
-                this.gameState.movingObj.unshift(
+                this.gameState.movingObjects.unshift(
                     new Laser(
-                        this.getCenter().add(this.direccion.scale(this.height * 0.52)),
-                        this.direccion,
-                        CONSTANTS.VLASER,
-                        this.angulo,
+                        this.getCenter().add(this.direction.scale(this.height * 0.52)),
+                        this.direction,
+                        CONSTANTS.LASER_SPEED,
+                        this.angle,
                         laserTex,
                         this.gameState,
                         false
                     )
                 );
             }
-            this.firerate.run(cooldown);
-            Sonidos.play('disparo');
+            this.fireRateTimer.run(cooldown);
+            SoundManager.play('disparo');
         }
 
         const shipAcc = this.shipStyle.acceleration;
         if (this.dashFrames > 0) {
             this.dashFrames--;
-            const cx = this.posicion.x + this.width / 2;
-            const cy = this.posicion.y + this.height / 2;
-            this.afterimages.push({ cx, cy, angle: this.angulo, life: 14, maxLife: 14 });
-            this.velocidad = this.dashDir.scale(15.5);
-            this.acelerando = true;
+            const cx = this.position.x + this.width / 2;
+            const cy = this.position.y + this.height / 2;
+            this.afterimages.push({ cx, cy, angle: this.angle, life: 14, maxLife: 14 });
+            this.velocity = this.dashDir.scale(15.5);
+            this.accelerating = true;
             this.thrustVisual = 1.3;
             this.emitExhaustParticles();
             if (this.dashFrames === 0) {
-                this.velocidad = this.dashDir.scale(this.maxV * 0.85);
+                this.velocity = this.dashDir.scale(this.maxSpeed * 0.85);
             }
-            Sonidos.updateThrusterFade(false);
+            SoundManager.updateThrusterFade(false);
         } else if (thrustInput) {
-            this.aceleracion = thrustDir.scale(shipAcc);
-            this.acelerando = true;
+            this.acceleration = thrustDir.scale(shipAcc);
+            this.accelerating = true;
             this.thrustVisual = Math.min(1.0, this.thrustVisual + 0.28);
             this.emitExhaustParticles();
-            this.velocidad = this.velocidad.add(this.aceleracion).limitev(this.maxV);
-            Sonidos.updateThrusterFade(true);
+            this.velocity = this.velocity.add(this.acceleration).limit(this.maxSpeed);
+            SoundManager.updateThrusterFade(true);
         } else {
             const decel = shipAcc * 0.48;
-            if (this.velocidad.getMagni() > decel) {
-                this.aceleracion = this.velocidad.scale(-1).normalizar().scale(decel);
+            if (this.velocity.getMagnitude() > decel) {
+                this.acceleration = this.velocity.scale(-1).normalize().scale(decel);
             } else {
-                this.velocidad = new Vector2D();
-                this.aceleracion = new Vector2D();
+                this.velocity = new Vector2D();
+                this.acceleration = new Vector2D();
             }
-            this.acelerando = false;
+            this.accelerating = false;
             this.thrustVisual = Math.max(0.0, this.thrustVisual - 0.16);
-            this.velocidad = this.velocidad.add(this.aceleracion).limitev(this.maxV);
-            Sonidos.updateThrusterFade(false);
+            this.velocity = this.velocity.add(this.acceleration).limit(this.maxSpeed);
+            SoundManager.updateThrusterFade(false);
         }
 
-        this.posicion = this.posicion.add(this.velocidad);
+        this.position = this.position.add(this.velocity);
 
-        const cx = this.posicion.x + this.width / 2;
-        const cy = this.posicion.y + this.height / 2;
-        if (cx >= CONSTANTS.WIDTH) this.posicion.x -= CONSTANTS.WIDTH;
-        else if (cx < 0) this.posicion.x += CONSTANTS.WIDTH;
-        if (cy >= CONSTANTS.HEIGHT) this.posicion.y -= CONSTANTS.HEIGHT;
-        else if (cy < 0) this.posicion.y += CONSTANTS.HEIGHT;
+        const cx = this.position.x + this.width / 2;
+        const cy = this.position.y + this.height / 2;
+        if (cx >= CONSTANTS.WIDTH) this.position.x -= CONSTANTS.WIDTH;
+        else if (cx < 0) this.position.x += CONSTANTS.WIDTH;
+        if (cy >= CONSTANTS.HEIGHT) this.position.y -= CONSTANTS.HEIGHT;
+        else if (cy < 0) this.position.y += CONSTANTS.HEIGHT;
 
-        this.firerate.update();
-        this.spawningTime.update();
-        this.titilar.update();
-        this.collidesWith();
+        this.fireRateTimer.update();
+        this.spawningTimer.update();
+        this.blinkTimer.update();
     }
 
     emitExhaustParticles() {
-        const cx = this.posicion.x + this.width / 2;
-        const cy = this.posicion.y + this.height / 2;
-        const cos = Math.cos(this.angulo);
-        const sin = Math.sin(this.angulo);
+        const cx = this.position.x + this.width / 2;
+        const cy = this.position.y + this.height / 2;
+        const cos = Math.cos(this.angle);
+        const sin = Math.sin(this.angle);
         const nx = this.shipStyle.nozzleOffsetX;
         const ny = this.height / 2 - 2.0;
         const sides = [-nx, nx];
         const accent = this.shipStyle.accent;
         const brightAccent = brighter(accent);
-        const back = this.direccion.scale(-1);
+        const back = this.direction.scale(-1);
         const backAngle = Math.atan2(back.y, back.x);
 
         for (const lx of sides) {
@@ -589,29 +516,29 @@ export class Jugador extends MovingObj {
 
     destroy() {
         if (this.dead) return;
-        Sonidos.stopThruster();
-        Sonidos.play('playerHit');
+        SoundManager.stopThruster();
+        SoundManager.play('playerHit');
         this.gameState.onPlayerHit(this.getCenter(), this.shipStyle.accent);
-        this.gameState.restarVida();
+        this.gameState.loseLife();
         if (this.gameState.lives <= 0) {
             super.destroy();
             return;
         }
         this.spawning = true;
-        this.spawningTime.run(CONSTANTS.SPAWNING_T);
-        this.restablecer();
+        this.spawningTimer.run(CONSTANTS.SPAWN_INVULN_MS);
+        this.respawn();
     }
 
-    restablecer() {
-        this.angulo = 0;
-        this.velocidad = new Vector2D();
-        this.aceleracion = new Vector2D();
-        this.direccion = new Vector2D(0, -1);
-        this.acelerando = false;
+    respawn() {
+        this.angle = 0;
+        this.velocity = new Vector2D();
+        this.acceleration = new Vector2D();
+        this.direction = new Vector2D(0, -1);
+        this.accelerating = false;
         this.thrustVisual = 0;
         this.dashFrames = 0;
         this.afterimages = [];
-        this.posicion = new Vector2D(
+        this.position = new Vector2D(
             CONSTANTS.WIDTH / 2 - this.width / 2,
             CONSTANTS.HEIGHT / 2 - this.height / 2
         );
@@ -626,7 +553,7 @@ export class Jugador extends MovingObj {
                 ctx.globalAlpha = alpha;
                 ctx.translate(ai.cx, ai.cy);
                 ctx.rotate(ai.angle);
-                ctx.drawImage(this.textura, -this.width / 2, -this.height / 2, this.width, this.height);
+                ctx.drawImage(this.texture, -this.width / 2, -this.height / 2, this.width, this.height);
                 ctx.restore();
             }
         }
@@ -637,10 +564,10 @@ export class Jugador extends MovingObj {
         const dyOffsets = [-CONSTANTS.HEIGHT, 0, CONSTANTS.HEIGHT];
         const pad = 42.0;
         for (const dx of dxOffsets) {
-            const rx = this.posicion.x + dx;
+            const rx = this.position.x + dx;
             if (rx + this.width + pad < 0 || rx - pad > CONSTANTS.WIDTH) continue;
             for (const dy of dyOffsets) {
-                const ry = this.posicion.y + dy;
+                const ry = this.position.y + dy;
                 if (ry + this.height + pad < 0 || ry - pad > CONSTANTS.HEIGHT) continue;
                 this.drawShipAt(ctx, rx + this.width / 2, ry + this.height / 2);
             }
@@ -650,17 +577,17 @@ export class Jugador extends MovingObj {
     drawShipAt(ctx, cx, cy) {
         ctx.save();
         ctx.translate(cx, cy);
-        ctx.rotate(this.angulo);
+        ctx.rotate(this.angle);
 
         const nozzleX = this.shipStyle.nozzleOffsetX;
         const nozzleY = this.height / 2 - 4.0;
-        const speedBoost = Math.min(0.45, (this.velocidad.getMagni() / this.maxV) * 0.45);
-        const power = Math.max(0.18, this.thrustVisual + (this.acelerando ? speedBoost : 0));
-        this.drawThrusterPlume(ctx, -nozzleX, nozzleY, power, this.acelerando);
-        this.drawThrusterPlume(ctx, nozzleX, nozzleY, power, this.acelerando);
+        const speedBoost = Math.min(0.45, (this.velocity.getMagnitude() / this.maxSpeed) * 0.45);
+        const power = Math.max(0.18, this.thrustVisual + (this.accelerating ? speedBoost : 0));
+        this.drawThrusterPlume(ctx, -nozzleX, nozzleY, power, this.accelerating);
+        this.drawThrusterPlume(ctx, nozzleX, nozzleY, power, this.accelerating);
 
         ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(this.textura, -this.width / 2, -this.height / 2, this.width, this.height);
+        ctx.drawImage(this.texture, -this.width / 2, -this.height / 2, this.width, this.height);
         ctx.restore();
 
         if (this.shieldFrames > 0) {

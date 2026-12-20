@@ -38,19 +38,19 @@ public class PowerUp {
         }
     }
 
-    private Vector2D posicion;
-    private Vector2D velocidad;
+    private Vector2D position;
+    private Vector2D velocity;
     private final Type type;
     private int life = 600; // 10 seconds at 60 FPS
     private int tick = 0;
     public static final int RADIUS = 16;
 
-    public PowerUp(Vector2D posicion, Type type) {
-        this.posicion = posicion;
+    public PowerUp(Vector2D position, Type type) {
+        this.position = position;
         this.type = type;
         double a = Math.random() * Math.PI * 2;
         double sp = 0.5 + Math.random() * 0.6;
-        this.velocidad = new Vector2D(Math.cos(a) * sp, Math.sin(a) * sp);
+        this.velocity = new Vector2D(Math.cos(a) * sp, Math.sin(a) * sp);
     }
 
     private static BufferedImage renderSprite(Type type) {
@@ -97,11 +97,11 @@ public class PowerUp {
     public void update() {
         tick++;
         life--;
-        posicion = posicion.add(velocidad);
-        if (posicion.getX() > Constantes.WIDTH + RADIUS) posicion.setX(-RADIUS);
-        else if (posicion.getX() < -RADIUS) posicion.setX(Constantes.WIDTH + RADIUS);
-        if (posicion.getY() > Constantes.HEIGHT + RADIUS) posicion.setY(-RADIUS);
-        else if (posicion.getY() < -RADIUS) posicion.setY(Constantes.HEIGHT + RADIUS);
+        position = position.add(velocity);
+        if (position.getX() > Constants.WIDTH + RADIUS) position.setX(-RADIUS);
+        else if (position.getX() < -RADIUS) position.setX(Constants.WIDTH + RADIUS);
+        if (position.getY() > Constants.HEIGHT + RADIUS) position.setY(-RADIUS);
+        else if (position.getY() < -RADIUS) position.setY(Constants.HEIGHT + RADIUS);
     }
 
     public boolean isAlive() {
@@ -109,7 +109,7 @@ public class PowerUp {
     }
 
     public Vector2D getCenter() {
-        return posicion;
+        return position;
     }
 
     public Type getType() {
@@ -125,8 +125,8 @@ public class PowerUp {
         double pulse = 1.0 + 0.12 * Math.sin(tick * 0.14);
         int drawW = (int) Math.round(sprite.getWidth() * pulse);
         int drawH = (int) Math.round(sprite.getHeight() * pulse);
-        int dx = (int) Math.round(posicion.getX() - drawW / 2.0);
-        int dy = (int) Math.round(posicion.getY() - drawH / 2.0);
+        int dx = (int) Math.round(position.getX() - drawW / 2.0);
+        int dy = (int) Math.round(position.getY() - drawH / 2.0);
         g2d.drawImage(sprite, dx, dy, drawW, drawH, null);
     }
 }

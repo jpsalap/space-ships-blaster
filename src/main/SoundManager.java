@@ -6,27 +6,29 @@ import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
 import javax.sound.sampled.FloatControl;
 
-public class Sonidos {
+public final class SoundManager {
     // Kept comfortably below JavaSound's 32-line software mixer limit (22 total clips)
-    public static final Sonido Disparo = new Sonido("/Sounds/disparo.wav", 4, -4.0f);
-    public static final Sonido propulsor = new Sonido("/Sounds/propulsor.wav", 1, -9.5f);
-    public static final Sonido explosion = new Sonido("/Sounds/explosion.wav", 4, -3.0f);
-    public static final Sonido playerHit = new Sonido("/Sounds/player_hit.wav", 1, -2.0f);
-    public static final Sonido wave = new Sonido("/Sounds/wave.wav", 1, -4.0f);
-    public static final Sonido gameOver = new Sonido("/Sounds/gameover.wav", 1, -3.0f);
-    public static final Sonido ufoLaser = new Sonido("/Sounds/ufo_laser.wav", 3, -3.5f);
-    public static final Sonido ufoEnter = new Sonido("/Sounds/ufo_enter.wav", 1, -4.5f);
-    public static final Sonido dash = new Sonido("/Sounds/dash.wav", 2, -4.5f);
-    public static final Sonido powerUp = new Sonido("/Sounds/powerup.wav", 2, -3.0f);
-    public static final Sonido extraLife = new Sonido("/Sounds/extralife.wav", 1, -2.5f);
-    public static final Sonido espacio = new Sonido("/Sounds/espacio.wav", 1, -5.5f);
+    public static final SoundEffect laser = new SoundEffect("/Sounds/disparo.wav", 4, -4.0f);
+    public static final SoundEffect thruster = new SoundEffect("/Sounds/propulsor.wav", 1, -9.5f);
+    public static final SoundEffect explosion = new SoundEffect("/Sounds/explosion.wav", 4, -3.0f);
+    public static final SoundEffect playerHit = new SoundEffect("/Sounds/player_hit.wav", 1, -2.0f);
+    public static final SoundEffect wave = new SoundEffect("/Sounds/wave.wav", 1, -4.0f);
+    public static final SoundEffect gameOver = new SoundEffect("/Sounds/gameover.wav", 1, -3.0f);
+    public static final SoundEffect ufoLaser = new SoundEffect("/Sounds/ufo_laser.wav", 3, -3.5f);
+    public static final SoundEffect ufoEnter = new SoundEffect("/Sounds/ufo_enter.wav", 1, -4.5f);
+    public static final SoundEffect dash = new SoundEffect("/Sounds/dash.wav", 2, -4.5f);
+    public static final SoundEffect powerUp = new SoundEffect("/Sounds/powerup.wav", 2, -3.0f);
+    public static final SoundEffect extraLife = new SoundEffect("/Sounds/extralife.wav", 1, -2.5f);
+    public static final SoundEffect ambient = new SoundEffect("/Sounds/espacio.wav", 1, -5.5f);
 
-    private static final Sonido[] ALL_SOUNDS = {
-        Disparo, propulsor, explosion, playerHit, wave, gameOver,
-        ufoLaser, ufoEnter, dash, powerUp, extraLife, espacio
+    private static final SoundEffect[] ALL_SOUNDS = {
+        laser, thruster, explosion, playerHit, wave, gameOver,
+        ufoLaser, ufoEnter, dash, powerUp, extraLife, ambient
     };
 
     private static volatile boolean muted = false;
+
+    private SoundManager() {}
 
     public static boolean isMuted() {
         return muted;
@@ -35,20 +37,20 @@ public class Sonidos {
     public static synchronized void toggleMute() {
         muted = !muted;
         if (muted) {
-            espacio.stop();
-            propulsor.stop();
+            ambient.stop();
+            thruster.stop();
         } else {
-            espacio.loop();
+            ambient.loop();
         }
     }
 
     public static void closeAll() {
-        for (Sonido s : ALL_SOUNDS) {
+        for (SoundEffect s : ALL_SOUNDS) {
             s.close();
         }
     }
 
-    public static class Sonido {
+    public static final class SoundEffect {
         private final Clip[] pool;
         private final int loadedCount;
         private final float baseGainDb;
@@ -56,11 +58,11 @@ public class Sonidos {
         private float fadeLevel = 0.0f;
         private float lastAppliedFade = -1.0f;
 
-        public Sonido(String path, int poolSize, float gainDb) {
+        public SoundEffect(String path, int poolSize, float gainDb) {
             this.baseGainDb = gainDb;
             pool = new Clip[Math.max(1, poolSize)];
             int opened = 0;
-            URL url = Sonidos.class.getResource(path);
+            URL url = SoundManager.class.getResource(path);
             if (url != null) {
                 for (int i = 0; i < pool.length; i++) {
                     Clip c = null;
@@ -136,10 +138,6 @@ public class Sonidos {
             clip.loop(Clip.LOOP_CONTINUOUSLY);
         }
 
-        /**
-         * Smoothly fades a looping sound in while active and out when inactive,
-         * avoiding abrupt start/stop clicks on repeated key taps.
-         */
         public synchronized void updateLoopFade(boolean active) {
             Clip clip = pool[0];
             if (clip == null) {

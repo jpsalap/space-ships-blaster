@@ -14,11 +14,11 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
-import main.Sonidos;
+import main.SoundManager;
 import math.Vector2D;
-import states.Estado_juego;
+import states.GameState;
 
-public class Jugador extends Moving_obj {
+public class Player extends MovingObject {
     public static final int SHIP_SIZE = 44;
     public static final int POWERUP_DURATION = 360; // 6 seconds at 60 FPS
     public static final int DASH_DURATION = 10;     // ~165ms burst
@@ -38,13 +38,13 @@ public class Jugador extends Moving_obj {
         }
     }
 
-    private Vector2D direccion;
-    private Vector2D aceleracion;
-    private boolean acelerando = false;
-    private Crono firerate;
+    private Vector2D direction;
+    private Vector2D acceleration;
+    private boolean accelerating = false;
+    private final FrameTimer fireRateTimer;
     private boolean spawning, visible;
-    private Crono spawningTime, titilar;
-    private ShipStyle shipStyle;
+    private final FrameTimer spawningTimer, blinkTimer;
+    private final ShipStyle shipStyle;
     private ControlScheme controlScheme = ControlScheme.CLASSIC;
     private int flameTick = 0;
     private double thrustVisual = 0.0;
@@ -68,16 +68,16 @@ public class Jugador extends Moving_obj {
     private final Path2D.Double outerPlume = new Path2D.Double();
     private final Path2D.Double innerPlume = new Path2D.Double();
 
-    public Jugador(Vector2D posicion, Vector2D velocidad, double maxV, BufferedImage textura, Estado_juego gameState) {
-        this(posicion, velocidad, maxV, textura, gameState, ShipStyle.BLUE);
+    public Player(Vector2D position, Vector2D velocity, double maxSpeed, BufferedImage texture, GameState gameState) {
+        this(position, velocity, maxSpeed, texture, gameState, ShipStyle.BLUE);
     }
 
-    public Jugador(Vector2D posicion, Vector2D velocidad, double maxV, BufferedImage textura, Estado_juego gameState, ShipStyle shipStyle) {
-        this(posicion, velocidad, maxV, textura, gameState, shipStyle, ControlScheme.CLASSIC);
+    public Player(Vector2D position, Vector2D velocity, double maxSpeed, BufferedImage texture, GameState gameState, ShipStyle shipStyle) {
+        this(position, velocity, maxSpeed, texture, gameState, shipStyle, ControlScheme.CLASSIC);
     }
 
-    public Jugador(Vector2D posicion, Vector2D velocidad, double maxV, BufferedImage textura, Estado_juego gameState, ShipStyle shipStyle, ControlScheme controlScheme) {
-        super(posicion, velocidad, shipStyle != null ? shipStyle.getMaxSpeed() : maxV, textura, gameState);
+    public Player(Vector2D position, Vector2D velocity, double maxSpeed, BufferedImage texture, GameState gameState, ShipStyle shipStyle, ControlScheme controlScheme) {
+        super(position, velocity, shipStyle != null ? shipStyle.getMaxSpeed() : maxSpeed, texture, gameState);
         this.width = SHIP_SIZE;
         this.height = SHIP_SIZE;
         this.gameState = gameState;
@@ -88,12 +88,17 @@ public class Jugador extends Moving_obj {
         this.thrusterGlowIdle = Assets.createRadialGlowSprite(16, accent, 85, 25);
         this.plumeOuterActive = new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 235);
         this.plumeOuterIdle = new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 150);
-        direccion = new Vector2D(0, -1);
-        aceleracion = new Vector2D();
-        firerate = new Crono();
-        spawningTime = new Crono();
-        titilar = new Crono();
-        visible = true;
+        this.direction = new Vector2D(0, -1);
+        this.acceleration = new Vector2D();
+        this.fireRateTimer = new FrameTimer();
+        this.spawningTimer = new FrameTimer();
+        this.blinkTimer = new FrameTimer();
+        this.visible = true;
+    }
+
+    @Override
+    public double getCollisionRadius() {
+        return Math.min(width, height) * 0.36;
     }
 
     public void setControlScheme(ControlScheme scheme) {
@@ -131,7 +136,6 @@ public class Jugador extends Moving_obj {
         if (spreadShotFrames > 0) spreadShotFrames--;
         if (dashCooldown > 0) dashCooldown--;
 
-        // Update fading dash afterimages
         for (int i = afterimages.size() - 1; i >= 0; i--) {
             Afterimage ai = afterimages.get(i);
             ai.life--;
@@ -140,55 +144,54 @@ public class Jugador extends Moving_obj {
             }
         }
 
-        if (!spawningTime.isRunning()) {
+        if (!spawningTimer.isRunning()) {
             spawning = false;
             visible = true;
         }
         if (spawning) {
-            if (!titilar.isRunning()) {
-                titilar.run(Constantes.titilar);
+            if (!blinkTimer.isRunning()) {
+                blinkTimer.run(Constants.BLINK_MS);
                 visible = !visible;
             }
         }
 
-        // Determine movement / aiming according to the selected control scheme
         boolean thrustInput = false;
-        Vector2D thrustDir = direccion;
-        Vector2D dashTargetDir = direccion;
+        Vector2D thrustDir = direction;
+        Vector2D dashTargetDir = direction;
         boolean shootInput = Keyboard.shoot || Keyboard.shootPressed;
         boolean dashInput = Keyboard.dashPressed;
 
         if (controlScheme == ControlScheme.CLASSIC) {
             if (Keyboard.right) {
-                angulo += shipStyle.getTurnSpeed();
+                angle += shipStyle.getTurnSpeed();
             }
             if (Keyboard.left) {
-                angulo -= shipStyle.getTurnSpeed();
+                angle -= shipStyle.getTurnSpeed();
             }
-            direccion = direccion.setDireccion(angulo - Math.PI / 2);
+            direction = direction.setDirection(angle - Math.PI / 2);
             thrustInput = Keyboard.up;
-            thrustDir = direccion;
-            dashTargetDir = direccion;
+            thrustDir = direction;
+            dashTargetDir = direction;
         } else if (controlScheme == ControlScheme.DIRECT) {
             double ix = (Keyboard.right ? 1.0 : 0.0) - (Keyboard.left ? 1.0 : 0.0);
             double iy = (Keyboard.down ? 1.0 : 0.0) - (Keyboard.up ? 1.0 : 0.0);
             if (ix != 0.0 || iy != 0.0) {
-                Vector2D moveDir = new Vector2D(ix, iy).normalizar();
+                Vector2D moveDir = new Vector2D(ix, iy).normalize();
                 double targetAngle = Math.atan2(moveDir.getY(), moveDir.getX()) + Math.PI / 2.0;
-                double diff = wrapAngle(targetAngle - angulo);
+                double diff = wrapAngle(targetAngle - angle);
                 double maxStep = shipStyle.getTurnSpeed() * 2.4;
                 if (Math.abs(diff) <= maxStep) {
-                    angulo = targetAngle;
+                    angle = targetAngle;
                 } else {
-                    angulo += Math.signum(diff) * maxStep;
+                    angle += Math.signum(diff) * maxStep;
                 }
                 thrustInput = true;
                 thrustDir = moveDir;
                 dashTargetDir = moveDir;
             }
-            direccion = direccion.setDireccion(angulo - Math.PI / 2);
+            direction = direction.setDirection(angle - Math.PI / 2);
             if (!thrustInput) {
-                dashTargetDir = direccion;
+                dashTargetDir = direction;
             }
         } else {
             // MOUSE_AIM: aim continuously at cursor, fly freely in 8 directions
@@ -196,19 +199,19 @@ public class Jugador extends Moving_obj {
             double dx = MouseInput.x - center.getX();
             double dy = MouseInput.y - center.getY();
             if (dx * dx + dy * dy > 16.0) {
-                angulo = Math.atan2(dy, dx) + Math.PI / 2.0;
+                angle = Math.atan2(dy, dx) + Math.PI / 2.0;
             }
-            direccion = direccion.setDireccion(angulo - Math.PI / 2);
+            direction = direction.setDirection(angle - Math.PI / 2);
 
             double ix = (Keyboard.right ? 1.0 : 0.0) - (Keyboard.left ? 1.0 : 0.0);
             double iy = (Keyboard.down ? 1.0 : 0.0) - (Keyboard.up ? 1.0 : 0.0);
             if (ix != 0.0 || iy != 0.0) {
-                Vector2D moveDir = new Vector2D(ix, iy).normalizar();
+                Vector2D moveDir = new Vector2D(ix, iy).normalize();
                 thrustInput = true;
                 thrustDir = moveDir;
                 dashTargetDir = moveDir;
             } else {
-                dashTargetDir = direccion;
+                dashTargetDir = direction;
             }
             shootInput = Keyboard.shoot || Keyboard.shootPressed || MouseInput.leftDown || MouseInput.leftPressed;
             dashInput = Keyboard.dashPressed || MouseInput.rightPressed;
@@ -219,12 +222,12 @@ public class Jugador extends Moving_obj {
             dashFrames = DASH_DURATION;
             dashCooldown = DASH_COOLDOWN;
             dashDir = new Vector2D(dashTargetDir.getX(), dashTargetDir.getY());
-            Sonidos.dash.play();
+            SoundManager.dash.play();
             gameState.onPlayerDash(getCenter(), dashDir, shipStyle.getAccentColor());
         }
 
         // Fire single or triple-spread laser
-        if (shootInput && !firerate.isRunning() && !spawning) {
+        if (shootInput && !fireRateTimer.isRunning() && !spawning) {
             int cooldown = shipStyle.getFireCooldownMs();
             if (rapidFireFrames > 0) {
                 cooldown = Math.max(45, cooldown / 2);
@@ -232,12 +235,12 @@ public class Jugador extends Moving_obj {
             if (spreadShotFrames > 0) {
                 double[] offsets = { -0.16, 0.0, 0.16 };
                 for (double off : offsets) {
-                    double a = angulo + off;
+                    double a = angle + off;
                     Vector2D d = new Vector2D(Math.cos(a - Math.PI / 2), Math.sin(a - Math.PI / 2));
-                    gameState.getMoving_obj().add(0, new Laser(
+                    gameState.getMovingObjects().add(0, new Laser(
                         getCenter().add(d.scale(height * 0.52)),
                         d,
-                        Constantes.vlaser,
+                        Constants.LASER_SPEED,
                         a,
                         shipStyle.getLaserTexture(),
                         gameState,
@@ -245,89 +248,86 @@ public class Jugador extends Moving_obj {
                     ));
                 }
             } else {
-                gameState.getMoving_obj().add(0, new Laser(
-                    getCenter().add(direccion.scale(height * 0.52)),
-                    direccion,
-                    Constantes.vlaser,
-                    angulo,
+                gameState.getMovingObjects().add(0, new Laser(
+                    getCenter().add(direction.scale(height * 0.52)),
+                    direction,
+                    Constants.LASER_SPEED,
+                    angle,
                     shipStyle.getLaserTexture(),
                     gameState,
                     false
                 ));
             }
-            firerate.run(cooldown);
-            Sonidos.Disparo.play();
+            fireRateTimer.run(cooldown);
+            SoundManager.laser.play();
         }
 
         double shipAcc = shipStyle.getAcceleration();
         if (dashFrames > 0) {
             dashFrames--;
-            double cx = posicion.getX() + width / 2.0;
-            double cy = posicion.getY() + height / 2.0;
-            afterimages.add(new Afterimage(cx, cy, angulo, 14));
-            velocidad = dashDir.scale(15.5);
-            acelerando = true;
+            double cx = position.getX() + width / 2.0;
+            double cy = position.getY() + height / 2.0;
+            afterimages.add(new Afterimage(cx, cy, angle, 14));
+            velocity = dashDir.scale(15.5);
+            accelerating = true;
             thrustVisual = 1.3;
             emitExhaustParticles();
             if (dashFrames == 0) {
-                velocidad = dashDir.scale(maxV * 0.85);
+                velocity = dashDir.scale(maxSpeed * 0.85);
             }
-            Sonidos.propulsor.updateLoopFade(false);
+            SoundManager.thruster.updateLoopFade(false);
         } else if (thrustInput) {
-            aceleracion = thrustDir.scale(shipAcc);
-            acelerando = true;
+            acceleration = thrustDir.scale(shipAcc);
+            accelerating = true;
             thrustVisual = Math.min(1.0, thrustVisual + 0.28);
             emitExhaustParticles();
-            velocidad = velocidad.add(aceleracion);
-            velocidad = velocidad.limitev(maxV);
-            Sonidos.propulsor.updateLoopFade(true);
+            velocity = velocity.add(acceleration).limit(maxSpeed);
+            SoundManager.thruster.updateLoopFade(true);
         } else {
             double decel = shipAcc * 0.48;
-            if (velocidad.getMagni() > decel) {
-                aceleracion = (velocidad.scale(-1).normalizar()).scale(decel);
+            if (velocity.getMagnitude() > decel) {
+                acceleration = velocity.scale(-1).normalize().scale(decel);
             } else {
-                velocidad = new Vector2D();
-                aceleracion = new Vector2D();
+                velocity = new Vector2D();
+                acceleration = new Vector2D();
             }
-            acelerando = false;
+            accelerating = false;
             thrustVisual = Math.max(0.0, thrustVisual - 0.16);
-            velocidad = velocidad.add(aceleracion);
-            velocidad = velocidad.limitev(maxV);
-            Sonidos.propulsor.updateLoopFade(false);
+            velocity = velocity.add(acceleration).limit(maxSpeed);
+            SoundManager.thruster.updateLoopFade(false);
         }
 
-        posicion = posicion.add(velocidad);
+        position = position.add(velocity);
 
         // Seamless center-based wrap-around (paired with ghost rendering in draw)
-        double cx = posicion.getX() + width / 2.0;
-        double cy = posicion.getY() + height / 2.0;
-        if (cx >= Constantes.WIDTH) {
-            posicion.setX(posicion.getX() - Constantes.WIDTH);
+        double cx = position.getX() + width / 2.0;
+        double cy = position.getY() + height / 2.0;
+        if (cx >= Constants.WIDTH) {
+            position.setX(position.getX() - Constants.WIDTH);
         } else if (cx < 0) {
-            posicion.setX(posicion.getX() + Constantes.WIDTH);
+            position.setX(position.getX() + Constants.WIDTH);
         }
-        if (cy >= Constantes.HEIGHT) {
-            posicion.setY(posicion.getY() - Constantes.HEIGHT);
+        if (cy >= Constants.HEIGHT) {
+            position.setY(position.getY() - Constants.HEIGHT);
         } else if (cy < 0) {
-            posicion.setY(posicion.getY() + Constantes.HEIGHT);
+            position.setY(position.getY() + Constants.HEIGHT);
         }
 
-        firerate.update();
-        spawningTime.update();
-        titilar.update();
-        collidesWith();
+        fireRateTimer.update();
+        spawningTimer.update();
+        blinkTimer.update();
     }
 
     private void emitExhaustParticles() {
-        double cx = posicion.getX() + width / 2.0;
-        double cy = posicion.getY() + height / 2.0;
-        double cos = Math.cos(angulo);
-        double sin = Math.sin(angulo);
+        double cx = position.getX() + width / 2.0;
+        double cy = position.getY() + height / 2.0;
+        double cos = Math.cos(angle);
+        double sin = Math.sin(angle);
         double nx = shipStyle.getNozzleOffsetX();
         double ny = height / 2.0 - 2.0;
         double[] sides = { -nx, nx };
         Color accent = shipStyle.getAccentColor();
-        Vector2D back = direccion.scale(-1);
+        Vector2D back = direction.scale(-1);
         double backAngle = Math.atan2(back.getY(), back.getX());
 
         for (double lx : sides) {
@@ -344,102 +344,100 @@ public class Jugador extends Moving_obj {
 
     @Override
     public void destroy() {
-        Sonidos.propulsor.stop();
-        Sonidos.playerHit.play();
+        if (dead) {
+            return;
+        }
+        SoundManager.thruster.stop();
+        SoundManager.playerHit.play();
         gameState.onPlayerHit(getCenter(), shipStyle.getAccentColor());
-        gameState.restarvida();
+        gameState.loseLife();
         if (gameState.getLives() <= 0) {
             super.destroy();
             return;
         }
         spawning = true;
-        spawningTime.run(Constantes.spawing_t);
-        restablecer();
+        spawningTimer.run(Constants.SPAWN_INVULN_MS);
+        respawn();
     }
 
-    private void restablecer() {
-        angulo = 0;
-        velocidad = new Vector2D();
-        aceleracion = new Vector2D();
-        direccion = new Vector2D(0, -1);
-        acelerando = false;
+    private void respawn() {
+        angle = 0;
+        velocity = new Vector2D();
+        acceleration = new Vector2D();
+        direction = new Vector2D(0, -1);
+        accelerating = false;
         thrustVisual = 0.0;
         dashFrames = 0;
         afterimages.clear();
-        posicion = new Vector2D(
-            Constantes.WIDTH / 2 - width / 2,
-            Constantes.HEIGHT / 2 - height / 2
+        position = new Vector2D(
+            Constants.WIDTH / 2 - width / 2,
+            Constants.HEIGHT / 2 - height / 2
         );
     }
 
     @Override
     public void draw(Graphics g) {
-        Graphics2D G2D = (Graphics2D) g;
+        Graphics2D g2d = (Graphics2D) g;
 
-        // Draw dash afterimages behind the ship (full HD texture with fast bilinear interpolation)
         if (!afterimages.isEmpty()) {
-            Composite prevComp = G2D.getComposite();
-            AffineTransform prevTx = G2D.getTransform();
+            Composite prevComp = g2d.getComposite();
+            AffineTransform prevTx = g2d.getTransform();
             for (int i = 0; i < afterimages.size(); i++) {
                 Afterimage ai = afterimages.get(i);
                 float alpha = Math.max(0.05f, 0.50f * ((float) ai.life / ai.maxLife));
-                G2D.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
-                G2D.setTransform(prevTx);
-                G2D.translate(ai.cx, ai.cy);
-                G2D.rotate(ai.angle);
-                G2D.drawImage(textura, -width / 2, -height / 2, width, height, null);
+                g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+                g2d.setTransform(prevTx);
+                g2d.translate(ai.cx, ai.cy);
+                g2d.rotate(ai.angle);
+                g2d.drawImage(texture, -width / 2, -height / 2, width, height, null);
             }
-            G2D.setTransform(prevTx);
-            G2D.setComposite(prevComp);
+            g2d.setTransform(prevTx);
+            g2d.setComposite(prevComp);
         }
 
         if (!visible) {
             return;
         }
 
-        // Seamless edge ghost-wrapping: render ship at any border offset intersecting the viewport
-        int[] dxOffsets = { -Constantes.WIDTH, 0, Constantes.WIDTH };
-        int[] dyOffsets = { -Constantes.HEIGHT, 0, Constantes.HEIGHT };
+        int[] dxOffsets = { -Constants.WIDTH, 0, Constants.WIDTH };
+        int[] dyOffsets = { -Constants.HEIGHT, 0, Constants.HEIGHT };
         double pad = 42.0;
         for (int dx : dxOffsets) {
-            double rx = posicion.getX() + dx;
-            if (rx + width + pad < 0 || rx - pad > Constantes.WIDTH) continue;
+            double rx = position.getX() + dx;
+            if (rx + width + pad < 0 || rx - pad > Constants.WIDTH) continue;
             for (int dy : dyOffsets) {
-                double ry = posicion.getY() + dy;
-                if (ry + height + pad < 0 || ry - pad > Constantes.HEIGHT) continue;
-                drawShipAt(G2D, rx + width / 2.0, ry + height / 2.0);
+                double ry = position.getY() + dy;
+                if (ry + height + pad < 0 || ry - pad > Constants.HEIGHT) continue;
+                drawShipAt(g2d, rx + width / 2.0, ry + height / 2.0);
             }
         }
     }
 
-    private void drawShipAt(Graphics2D G2D, double cx, double cy) {
-        AffineTransform prev = G2D.getTransform();
-        G2D.translate(cx, cy);
-        G2D.rotate(angulo);
+    private void drawShipAt(Graphics2D g2d, double cx, double cy) {
+        AffineTransform prev = g2d.getTransform();
+        g2d.translate(cx, cy);
+        g2d.rotate(angle);
 
-        // Dynamic glowing plasma thruster jets behind engine nozzles (with subtle idle pilot glow)
         double nozzleX = shipStyle.getNozzleOffsetX();
         double nozzleY = height / 2.0 - 4.0;
-        double speedBoost = Math.min(0.45, velocidad.getMagni() / maxV * 0.45);
-        double power = Math.max(0.18, thrustVisual + (acelerando ? speedBoost : 0.0));
-        drawThrusterPlume(G2D, -nozzleX, nozzleY, power, acelerando);
-        drawThrusterPlume(G2D, nozzleX, nozzleY, power, acelerando);
+        double speedBoost = Math.min(0.45, velocity.getMagnitude() / maxSpeed * 0.45);
+        double power = Math.max(0.18, thrustVisual + (accelerating ? speedBoost : 0.0));
+        drawThrusterPlume(g2d, -nozzleX, nozzleY, power, accelerating);
+        drawThrusterPlume(g2d, nozzleX, nozzleY, power, accelerating);
 
-        // Draw full 96x96 HD ship crisp on both 1x and Retina displays, restoring hint immediately so other sprites stay fast
-        Object prevInterp = G2D.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
-        G2D.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        G2D.drawImage(textura, -width / 2, -height / 2, width, height, null);
-        G2D.setRenderingHint(
+        Object prevInterp = g2d.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g2d.drawImage(texture, -width / 2, -height / 2, width, height, null);
+        g2d.setRenderingHint(
             RenderingHints.KEY_INTERPOLATION,
             prevInterp != null ? prevInterp : RenderingHints.VALUE_INTERPOLATION_BILINEAR
         );
 
-        G2D.setTransform(prev);
+        g2d.setTransform(prev);
 
-        // Pre-rendered energy shield bubble when active
         if (shieldFrames > 0) {
             if (shieldFrames > 120 || (flameTick / 4 + shieldFrames / 5) % 2 == 0) {
-                drawShieldBubble(G2D, cx, cy);
+                drawShieldBubble(g2d, cx, cy);
             }
         }
     }
@@ -488,6 +486,6 @@ public class Jugador extends Moving_obj {
     }
 
     public boolean isSpawning() { return spawning; }
-    public Vector2D getVelocidad() { return velocidad; }
+    public Vector2D getVelocity() { return velocity; }
     public ShipStyle getShipStyle() { return shipStyle; }
 }

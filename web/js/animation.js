@@ -1,20 +1,20 @@
 import { CONSTANTS } from './constants.js';
 
-export class Animacion {
-    constructor(frames, velocidadMs, center) {
+export class Animation {
+    constructor(frames, frameDurationMs, center) {
         this.frames = frames;
-        this.velocidad = velocidadMs;
+        this.frameDurationMs = frameDurationMs;
         this.center = center;
         this.index = 0;
         this.running = true;
-        this.tiempo = 0;
+        this.elapsedMs = 0;
     }
 
     update() {
         if (!this.running) return;
-        this.tiempo += CONSTANTS.FRAME_MS;
-        while (this.tiempo >= this.velocidad && this.running) {
-            this.tiempo -= this.velocidad;
+        this.elapsedMs += CONSTANTS.FRAME_MS;
+        while (this.elapsedMs >= this.frameDurationMs && this.running) {
+            this.elapsedMs -= this.frameDurationMs;
             this.index++;
             if (this.index >= this.frames.length) {
                 this.index = this.frames.length - 1;

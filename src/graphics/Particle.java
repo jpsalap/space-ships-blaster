@@ -21,8 +21,8 @@ public class Particle {
         }
     }
 
-    private Vector2D posicion;
-    private Vector2D velocidad;
+    private Vector2D position;
+    private Vector2D velocity;
     private final Color[] colorSteps;
     private final BufferedImage glowSprite;
     private final double size;
@@ -30,13 +30,13 @@ public class Particle {
     private final int maxLife;
     private final boolean glow;
 
-    public Particle(Vector2D posicion, Vector2D velocidad, Color color, double size, int maxLife) {
-        this(posicion, velocidad, color, size, maxLife, false);
+    public Particle(Vector2D position, Vector2D velocity, Color color, double size, int maxLife) {
+        this(position, velocity, color, size, maxLife, false);
     }
 
-    public Particle(Vector2D posicion, Vector2D velocidad, Color color, double size, int maxLife, boolean glow) {
-        this.posicion = posicion;
-        this.velocidad = velocidad;
+    public Particle(Vector2D position, Vector2D velocity, Color color, double size, int maxLife, boolean glow) {
+        this.position = position;
+        this.velocity = velocity;
         this.colorSteps = getColorSteps(color);
         this.glowSprite = glow ? getGlowSprite(color) : null;
         this.size = size;
@@ -77,8 +77,8 @@ public class Particle {
     }
 
     public void update() {
-        posicion = posicion.add(velocidad);
-        velocidad = velocidad.scale(0.95);
+        position = position.add(velocity);
+        velocity = velocity.scale(0.95);
         life--;
     }
 
@@ -93,8 +93,8 @@ public class Particle {
         else if (idx >= ALPHA_STEPS) idx = ALPHA_STEPS - 1;
 
         int curSize = Math.max(2, (int) Math.round(size * (0.35 + 0.65 * ratio)));
-        int x = (int) posicion.getX();
-        int y = (int) posicion.getY();
+        int x = (int) position.getX();
+        int y = (int) position.getY();
 
         if (glow && glowSprite != null) {
             Composite prev = g2d.getComposite();

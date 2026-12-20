@@ -4,32 +4,32 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import math.Vector2D;
 
-public class Animacion {
+public class Animation {
     private static final double FRAME_MS = 1000.0 / 60.0;
 
     private final BufferedImage[] frames;
-    private final int velocidad;
+    private final int frameDurationMs;
     private int index;
     private boolean running;
     private final Vector2D center;
-    private double tiempo;
+    private double elapsedMs;
 
-    public Animacion(BufferedImage[] frames, int velocidad, Vector2D center) {
+    public Animation(BufferedImage[] frames, int frameDurationMs, Vector2D center) {
         this.frames = frames;
-        this.velocidad = velocidad;
+        this.frameDurationMs = frameDurationMs;
         this.center = center;
-        index = 0;
-        running = true;
-        tiempo = 0;
+        this.index = 0;
+        this.running = true;
+        this.elapsedMs = 0;
     }
 
     public void update() {
         if (!running) {
             return;
         }
-        tiempo += FRAME_MS;
-        while (tiempo >= velocidad && running) {
-            tiempo -= velocidad;
+        elapsedMs += FRAME_MS;
+        while (elapsedMs >= frameDurationMs && running) {
+            elapsedMs -= frameDurationMs;
             index++;
             if (index >= frames.length) {
                 index = frames.length - 1;
@@ -42,7 +42,7 @@ public class Animacion {
         return running;
     }
 
-    public Vector2D getPosicion() {
+    public Vector2D getPosition() {
         BufferedImage frame = frames[index];
         return new Vector2D(center.getX() - frame.getWidth() / 2.0, center.getY() - frame.getHeight() / 2.0);
     }

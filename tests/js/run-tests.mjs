@@ -1,7 +1,7 @@
 import { createStubContext, createStubSprite, resetMockStorage } from './setup-env.mjs';
 import { Assets } from '../../web/js/assets.js';
 import { ASTEROID_SIZE, CONSTANTS, CONTROL_SCHEMES, SHIP_STYLES } from '../../web/js/constants.js';
-import { Asteroid, Jugador, Laser } from '../../web/js/entities.js';
+import { Asteroid, Laser, Player, Ufo } from '../../web/js/entities.js';
 import { GameState } from '../../web/js/gameState.js';
 import { Keyboard, MouseInput } from '../../web/js/input.js';
 import { ScoreManager } from '../../web/js/scoreManager.js';
@@ -74,7 +74,7 @@ function assertNear(expected, actual, eps, message) {
 }
 
 function countPlayerLasers(state) {
-    return state.movingObj.filter((obj) => obj instanceof Laser && !obj.fromEnemy).length;
+    return state.movingObjects.filter((obj) => obj instanceof Laser && !obj.fromEnemy).length;
 }
 
 const CLASSIC = CONTROL_SCHEMES.find((s) => s.id === 'CLASSIC');
@@ -105,7 +105,7 @@ function testSafeAsteroidSpawnNearEdges() {
     ];
 
     for (const [cx, cy] of edgeCenters) {
-        state.player.posicion = new Vector2D(cx - Jugador.SHIP_SIZE / 2, cy - Jugador.SHIP_SIZE / 2);
+        state.player.position = new Vector2D(cx - Player.SHIP_SIZE / 2, cy - Player.SHIP_SIZE / 2);
         const pc = state.player.getCenter();
         for (let i = 0; i < 200; i++) {
             const spawn = state.findSafeEdgeSpawn(spriteW, spriteH);
@@ -127,7 +127,7 @@ function testNoPointsAfterGameOverZeroScore() {
     resetMockStorage();
     const store = new HighScoreStore();
     const state = new GameState(SHIP_STYLES[0], 0, store, CLASSIC);
-    state.movingObj = [state.player];
+    state.movingObjects = [state.player];
 
     const target = new Asteroid(
         new Vector2D(700, 300),
@@ -137,12 +137,12 @@ function testNoPointsAfterGameOverZeroScore() {
         state,
         ASTEROID_SIZE.BIG
     );
-    state.movingObj.push(target);
-    state.movingObj.push(
+    state.movingObjects.push(target);
+    state.movingObjects.push(
         new Laser(
             new Vector2D(target.getCenterX() - 40, target.getCenterY()),
             new Vector2D(1, 0),
-            CONSTANTS.VLASER,
+            CONSTANTS.LASER_SPEED,
             Math.PI / 2,
             Assets.blueLaser,
             state,
@@ -155,27 +155,27 @@ function testNoPointsAfterGameOverZeroScore() {
     state.update();
 
     assertTrue(state.gameOver, 'State should be in Game Over after losing final life');
-    assertEquals(0, state.puntaje, 'Score at death should be 0');
+    assertEquals(0, state.score, 'Score at death should be 0');
     assertTrue(!state.enteringName, '0-point run should not prompt for leaderboard name');
 
     for (let i = 0; i < 10; i++) {
         state.update();
     }
-    assertEquals(0, state.puntaje, 'Score must remain 0 after Game Over updates');
+    assertEquals(0, state.score, 'Score must remain 0 after Game Over updates');
     assertEquals(0, countPlayerLasers(state), 'Active lasers should be cleared on Game Over');
     assertTrue(!state.enteringName, 'Name entry must remain false when score is 0');
-    assertEquals(store.qualifies(state.puntaje, state.wave), state.enteringName,
+    assertEquals(store.qualifies(state.score, state.wave), state.enteringName,
         'Leaderboard qualification must match name-entry prompt');
 
     state.addScore(40);
-    assertEquals(0, state.puntaje, 'addScore after Game Over must not mutate score');
+    assertEquals(0, state.score, 'addScore after Game Over must not mutate score');
 }
 
 function testNoScoreDriftDuringGameOverNameEntry() {
     resetMockStorage();
     const store = new HighScoreStore();
     const state = new GameState(SHIP_STYLES[0], 0, store, CLASSIC);
-    state.movingObj = [state.player];
+    state.movingObjects = [state.player];
     state.addScore(100);
 
     const target = new Asteroid(
@@ -186,12 +186,12 @@ function testNoScoreDriftDuringGameOverNameEntry() {
         state,
         ASTEROID_SIZE.BIG
     );
-    state.movingObj.push(target);
-    state.movingObj.push(
+    state.movingObjects.push(target);
+    state.movingObjects.push(
         new Laser(
             new Vector2D(target.getCenterX() - 35, target.getCenterY()),
             new Vector2D(1, 0),
-            CONSTANTS.VLASER,
+            CONSTANTS.LASER_SPEED,
             Math.PI / 2,
             Assets.blueLaser,
             state,
@@ -205,17 +205,17 @@ function testNoScoreDriftDuringGameOverNameEntry() {
 
     assertTrue(state.gameOver, 'State should be in Game Over');
     assertTrue(state.enteringName, 'Qualifying run should prompt for pilot name');
-    assertEquals(100, state.puntaje, 'Score should be 100 at death');
+    assertEquals(100, state.score, 'Score should be 100 at death');
 
     for (let i = 0; i < 10; i++) {
         state.update();
     }
-    assertEquals(100, state.puntaje, 'Score must not drift during Game Over name entry');
+    assertEquals(100, state.score, 'Score must not drift during Game Over name entry');
 }
 
 function testQuickSpaceTapFiresShot() {
     const state = new GameState(SHIP_STYLES[0], 0, null, CLASSIC);
-    state.movingObj = [state.player];
+    state.movingObjects = [state.player];
 
     Keyboard.clearAllKeys();
     Keyboard.onKeyDown({ code: 'Space', key: ' ', repeat: false, preventDefault() {} });
@@ -236,7 +236,7 @@ function testQuickSpaceTapFiresShot() {
 
 function testQuickLeftClickFiresShotInMouseAim() {
     const state = new GameState(SHIP_STYLES[0], 0, null, MOUSE_AIM);
-    state.movingObj = [state.player];
+    state.movingObjects = [state.player];
 
     Keyboard.clearAllKeys();
     MouseInput.clearButtons();
@@ -302,11 +302,11 @@ function testGameOverLeaderboardTiePromptsNameEntry() {
     store.record('P5', 100, 1, SHIP_STYLES[0]);
 
     const state = new GameState(SHIP_STYLES[0], 0, store, CLASSIC);
-    state.movingObj = [state.player];
+    state.movingObjects = [state.player];
     state.update();
     assertEquals(2, state.wave, 'Clearing wave 1 asteroids should advance to wave 2');
 
-    state.movingObj = [state.player];
+    state.movingObjects = [state.player];
     state.addScore(100);
     state.lives = 1;
     state.player.destroy();
@@ -323,7 +323,7 @@ function testIndependentSessionLives() {
     assertEquals(GameState.STARTING_LIVES, sessionB.lives, 'Session B should start with default lives');
     assertEquals(1, sessionA.lives, 'Creating Session B must not reset Session A lives');
 
-    sessionB.restarVida();
+    sessionB.loseLife();
     assertEquals(GameState.STARTING_LIVES - 1, sessionB.lives, 'Session B should lose 1 life');
     assertEquals(1, sessionA.lives, 'Session A lives must remain isolated from Session B');
 }
@@ -371,6 +371,74 @@ function testWaveManagerProgressionAndSpeedCap() {
     assertNear(2.8, wm.getWaveSpeedMultiplier(), 1e-6, 'Wave speed multiplier caps at 2.8');
 }
 
+function testCollisionSystemWrappedAndSpatialGrid() {
+    const state = new GameState(SHIP_STYLES[0], 0, null, CLASSIC);
+    state.movingObjects = [state.player];
+    state.player.position = new Vector2D(500, 350);
+
+    const tinyTex = Assets.met_t[0];
+    for (let i = 0; i < 120; i++) {
+        const ax = (i % 15) * 62 + 30;
+        let ay = Math.floor(i / 15) * 80 + 30;
+        if (Math.abs(ax - 522) < 60 && Math.abs(ay - 372) < 60) ay = 650;
+        state.movingObjects.push(new Asteroid(new Vector2D(ax, ay), new Vector2D(0, 0), 0, tinyTex, state, ASTEROID_SIZE.TINY));
+    }
+
+    const wrappedTarget = new Asteroid(
+        new Vector2D(2 - tinyTex.width / 2, 10 - tinyTex.height / 2),
+        new Vector2D(0, 0),
+        0,
+        tinyTex,
+        state,
+        ASTEROID_SIZE.TINY
+    );
+    state.movingObjects.push(wrappedTarget);
+
+    const wrappedLaser = new Laser(
+        new Vector2D(998, 10),
+        new Vector2D(0, 0),
+        0,
+        0,
+        Assets.blueLaser,
+        state,
+        false
+    );
+    state.movingObjects.push(wrappedLaser);
+
+    for (let i = 0; i < 23; i++) {
+        state.movingObjects.push(new Laser(new Vector2D(50 + i * 35, 680), new Vector2D(0, 0), 0, 0, Assets.blueLaser, state, false));
+    }
+
+    const enemySafeAst = state.movingObjects[1];
+    state.movingObjects.push(
+        new Laser(new Vector2D(enemySafeAst.getCenterX(), enemySafeAst.getCenterY()), new Vector2D(0, 0), 0, 0, Assets.redLaser, state, true)
+    );
+    state.movingObjects.push(new Ufo(true, 350, 3, state));
+
+    state.collisionSystem.resolve(state.movingObjects, state.player, state);
+    const checks = state.collisionSystem.lastPairChecks;
+
+    assertTrue(wrappedTarget.dead && wrappedLaser.dead, 'Spatial grid must detect wrapped-edge laser hit');
+    assertTrue(!enemySafeAst.dead, 'Enemy laser must never destroy asteroids');
+    assertTrue(state.score > 0, 'Wrapped laser hit should award asteroid points');
+    assertTrue(checks < 600, `Spatial grid should prune late-wave pair checks well below O(N^2), got ${checks}`);
+
+    const livesBefore = state.lives;
+    state.player.activateShield();
+    const shieldAst = new Asteroid(
+        new Vector2D(state.player.getCenterX() - tinyTex.width / 2, state.player.getCenterY() - tinyTex.height / 2),
+        new Vector2D(0, 0),
+        0,
+        tinyTex,
+        state,
+        ASTEROID_SIZE.TINY
+    );
+    state.movingObjects.push(shieldAst);
+    state.collisionSystem.resolve(state.movingObjects, state.player, state);
+    assertTrue(shieldAst.dead, 'Shield should destroy colliding asteroid');
+    assertEquals(livesBefore, state.lives, 'Shield absorb must not reduce player lives');
+}
+
 async function testSharedGameplayConfigParity() {
     const cfg = await loadSharedConfig();
 
@@ -379,15 +447,15 @@ async function testSharedGameplayConfigParity() {
 
     assertEquals(cfg.player.startingLives, GameState.STARTING_LIVES, 'player.startingLives mismatch');
     assertEquals(cfg.player.maxLives, GameState.MAX_LIVES, 'player.maxLives mismatch');
-    assertEquals(cfg.player.shipSize, Jugador.SHIP_SIZE, 'player.shipSize mismatch');
-    assertNear(cfg.player.laserSpeed, CONSTANTS.VLASER, 1e-6, 'player.laserSpeed mismatch');
-    assertEquals(cfg.player.spawnInvulnMs, CONSTANTS.SPAWNING_T, 'player.spawnInvulnMs mismatch');
-    assertEquals(cfg.player.blinkMs, CONSTANTS.TITILAR, 'player.blinkMs mismatch');
-    assertEquals(cfg.player.powerupDurationFrames, Jugador.POWERUP_DURATION, 'player.powerupDurationFrames mismatch');
-    assertEquals(cfg.player.dashDurationFrames, Jugador.DASH_DURATION, 'player.dashDurationFrames mismatch');
-    assertEquals(cfg.player.dashCooldownFrames, Jugador.DASH_COOLDOWN, 'player.dashCooldownFrames mismatch');
+    assertEquals(cfg.player.shipSize, Player.SHIP_SIZE, 'player.shipSize mismatch');
+    assertNear(cfg.player.laserSpeed, CONSTANTS.LASER_SPEED, 1e-6, 'player.laserSpeed mismatch');
+    assertEquals(cfg.player.spawnInvulnMs, CONSTANTS.SPAWN_INVULN_MS, 'player.spawnInvulnMs mismatch');
+    assertEquals(cfg.player.blinkMs, CONSTANTS.BLINK_MS, 'player.blinkMs mismatch');
+    assertEquals(cfg.player.powerupDurationFrames, Player.POWERUP_DURATION, 'player.powerupDurationFrames mismatch');
+    assertEquals(cfg.player.dashDurationFrames, Player.DASH_DURATION, 'player.dashDurationFrames mismatch');
+    assertEquals(cfg.player.dashCooldownFrames, Player.DASH_COOLDOWN, 'player.dashCooldownFrames mismatch');
 
-    assertEquals(cfg.scoring.asteroidBaseScore, CONSTANTS.ASTEROID_SCORE, 'scoring.asteroidBaseScore mismatch');
+    assertEquals(cfg.scoring.asteroidBaseScore, CONSTANTS.ASTEROID_BASE_SCORE, 'scoring.asteroidBaseScore mismatch');
     assertEquals(cfg.scoring.ufoBaseScore, ScoreManager.UFO_BASE_SCORE, 'scoring.ufoBaseScore mismatch');
     assertEquals(cfg.scoring.comboWindowFrames, ScoreManager.COMBO_WINDOW, 'scoring.comboWindowFrames mismatch');
     assertEquals(cfg.scoring.comboTier2Kills, ScoreManager.COMBO_TIER_2_KILLS, 'scoring.comboTier2Kills mismatch');
@@ -398,7 +466,7 @@ async function testSharedGameplayConfigParity() {
     assertEquals(cfg.scoring.extraLifeStepIncrement, ScoreManager.EXTRA_LIFE_STEP_INCREMENT, 'scoring.extraLifeStepIncrement mismatch');
 
     assertEquals(cfg.waves.initialAsteroids, WaveManager.INITIAL_ASTEROIDS, 'waves.initialAsteroids mismatch');
-    assertNear(cfg.waves.asteroidBaseSpeed, CONSTANTS.VASTE, 1e-6, 'waves.asteroidBaseSpeed mismatch');
+    assertNear(cfg.waves.asteroidBaseSpeed, CONSTANTS.ASTEROID_BASE_SPEED, 1e-6, 'waves.asteroidBaseSpeed mismatch');
     assertEquals(cfg.waves.waveBannerDurationFrames, WaveManager.WAVE_BANNER_DURATION, 'waves.waveBannerDurationFrames mismatch');
     assertNear(cfg.waves.speedIncrementPerWave, WaveManager.SPEED_INCREMENT_PER_WAVE, 1e-6, 'waves.speedIncrementPerWave mismatch');
     assertNear(cfg.waves.maxSpeedBonus, WaveManager.MAX_SPEED_BONUS, 1e-6, 'waves.maxSpeedBonus mismatch');
@@ -446,6 +514,7 @@ const tests = [
     ['creating a second game session does not reset first session lives', testIndependentSessionLives],
     ['ScoreManager handles combo multipliers and extra-life milestones', testScoreManagerCombosAndExtraLives],
     ['WaveManager handles wave progression, speed cap, and UFO gating', testWaveManagerProgressionAndSpeedCap],
+    ['CollisionSystem handles wrapped hits, shields, and late-wave spatial grid pruning', testCollisionSystemWrappedAndSpatialGrid],
     ['JavaScript gameplay constants match shared config/gameplay.json', testSharedGameplayConfigParity],
     ['headless simulation and rendering smoke test', testHeadlessSimulationAndRenderSmoke]
 ];

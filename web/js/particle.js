@@ -37,9 +37,9 @@ function getGlowSprite(c) {
 }
 
 export class Particle {
-    constructor(posicion, velocidad, color, size, maxLife, glow = false) {
-        this.posicion = posicion;
-        this.velocidad = velocidad;
+    constructor(position, velocity, color, size, maxLife, glow = false) {
+        this.position = position;
+        this.velocity = velocity;
         this.colorSteps = getColorSteps(color);
         this.glowSprite = glow ? getGlowSprite(color) : null;
         this.size = size;
@@ -49,8 +49,8 @@ export class Particle {
     }
 
     update() {
-        this.posicion = this.posicion.add(this.velocidad);
-        this.velocidad = this.velocidad.scale(0.95);
+        this.position = this.position.add(this.velocity);
+        this.velocity = this.velocity.scale(0.95);
         this.life--;
     }
 
@@ -65,8 +65,8 @@ export class Particle {
         else if (idx >= ALPHA_STEPS) idx = ALPHA_STEPS - 1;
 
         const curSize = Math.max(2, Math.round(this.size * (0.35 + 0.65 * ratio)));
-        const x = Math.floor(this.posicion.x);
-        const y = Math.floor(this.posicion.y);
+        const x = Math.floor(this.position.x);
+        const y = Math.floor(this.position.y);
 
         if (this.glow && this.glowSprite) {
             ctx.save();

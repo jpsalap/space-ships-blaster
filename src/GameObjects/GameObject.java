@@ -1,23 +1,26 @@
 package GameObjects;
 
 import java.awt.Graphics;
-import java.awt.image.BufferedImage;//clase que permite acceder una imagen para que pueda ser cargada
+import java.awt.image.BufferedImage;
 import math.Vector2D;
 
 public abstract class GameObject {
-    protected BufferedImage textura;
-    protected Vector2D posicion;
-    
-    public GameObject(Vector2D posicion,BufferedImage textura){
-        this.posicion=posicion;
-        this.textura=textura;
+    protected BufferedImage texture;
+    protected Vector2D position;
+
+    public GameObject(Vector2D position, BufferedImage texture) {
+        this.position = position;
+        this.texture = texture;
     }
+
     public abstract void update();
     public abstract void draw(Graphics g);
-    public Vector2D getPosicion() {
-        return posicion;
+
+    public Vector2D getPosition() {
+        return position;
     }
-    public void setPosicion(Vector2D posicion){
-        this.posicion=posicion;
+
+    public void setPosition(Vector2D position) {
+        this.position = position;
     }
 }

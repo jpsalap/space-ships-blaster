@@ -1,5 +1,12 @@
 package main;
 
+import GameObjects.Constants;
+import GameObjects.ShipStyle;
+import graphics.Assets;
+import graphics.Starfield;
+import input.ControlScheme;
+import input.Keyboard;
+import input.MouseInput;
 import java.awt.Canvas;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -15,18 +22,11 @@ import java.awt.image.BufferStrategy;
 import java.awt.image.BufferedImage;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
-import GameObjects.Constantes;
-import GameObjects.ShipStyle;
-import graphics.Assets;
-import graphics.Starfield;
-import input.ControlScheme;
-import input.Keyboard;
-import input.MouseInput;
 import math.Vector2D;
-import states.Estado_juego;
+import states.GameState;
 import states.TitleScreen;
 
-public final class ventana extends JFrame implements Runnable {
+public final class GameWindow extends JFrame implements Runnable {
 
     private static final long serialVersionUID = 1L;
     private static final long MAX_ELAPSED_NS = 100_000_000L; // cap at 100ms to prevent sleep/drag fast-forward bursts
@@ -37,44 +37,44 @@ public final class ventana extends JFrame implements Runnable {
     }
 
     private final Canvas canvas;
-    private transient Thread hilo;
+    private transient Thread gameThread;
     private volatile boolean running = false;
 
     private transient BufferStrategy bs;
     private transient Graphics g;
 
     private final int fps = 60;
-    private final double target_time = 1000000000.0 / fps;
+    private final double targetTimeNs = 1_000_000_000.0 / fps;
     private double delta = 0;
-    private int fpsrate = fps;
+    private int fpsRate = fps;
     private boolean showFps = false;
 
     private transient Starfield starfield;
     private transient HighScoreStore highScoreStore;
     private transient TitleScreen titleScreen;
-    private transient Estado_juego gamestate;
+    private transient GameState gameState;
     private Screen currentScreen = Screen.TITLE;
     private ShipStyle selectedShip = ShipStyle.BLUE;
     private ControlScheme controlScheme = ControlScheme.CLASSIC;
     private int highScore = 0;
-    private final transient Keyboard keyb;
+    private final transient Keyboard keyboard;
     private final transient MouseInput mouse;
     private final transient Cursor blankCursor;
     private boolean cursorHidden = false;
 
-    public ventana() {
+    public GameWindow() {
         setTitle("Space Ships Blaster");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setResizable(false);
 
         canvas = new Canvas();
-        keyb = new Keyboard();
+        keyboard = new Keyboard();
         mouse = new MouseInput();
         blankCursor = createBlankCursor();
 
-        canvas.setPreferredSize(new Dimension(Constantes.WIDTH, Constantes.HEIGHT));
-        canvas.setMaximumSize(new Dimension(Constantes.WIDTH, Constantes.HEIGHT));
-        canvas.setMinimumSize(new Dimension(Constantes.WIDTH, Constantes.HEIGHT));
+        canvas.setPreferredSize(new Dimension(Constants.WIDTH, Constants.HEIGHT));
+        canvas.setMaximumSize(new Dimension(Constants.WIDTH, Constants.HEIGHT));
+        canvas.setMinimumSize(new Dimension(Constants.WIDTH, Constants.HEIGHT));
         canvas.setFocusable(true);
         canvas.setIgnoreRepaint(true);
         setIgnoreRepaint(true);
@@ -82,8 +82,8 @@ public final class ventana extends JFrame implements Runnable {
         add(canvas);
         pack();
         setLocationRelativeTo(null);
-        canvas.addKeyListener(keyb);
-        canvas.addFocusListener(keyb);
+        canvas.addKeyListener(keyboard);
+        canvas.addFocusListener(keyboard);
         canvas.addMouseListener(mouse);
         canvas.addMouseMotionListener(mouse);
         canvas.addFocusListener(mouse);
@@ -91,7 +91,7 @@ public final class ventana extends JFrame implements Runnable {
             @Override
             public void windowClosing(WindowEvent e) {
                 running = false;
-                Sonidos.closeAll();
+                SoundManager.closeAll();
             }
         });
         setVisible(true);
@@ -135,15 +135,15 @@ public final class ventana extends JFrame implements Runnable {
     }
 
     public static void main(String[] args) {
-        new ventana().start();
+        new GameWindow().start();
     }
 
     private void update() {
-        keyb.update();
+        keyboard.update();
         mouse.update();
-        boolean typingName = (currentScreen == Screen.PLAYING && gamestate != null && gamestate.isEnteringName());
+        boolean typingName = (currentScreen == Screen.PLAYING && gameState != null && gameState.isEnteringName());
         if (!typingName && Keyboard.mutePressed) {
-            Sonidos.toggleMute();
+            SoundManager.toggleMute();
         }
         if (Keyboard.fpsPressed) {
             showFps = !showFps;
@@ -156,11 +156,11 @@ public final class ventana extends JFrame implements Runnable {
             selectedShip = titleScreen.getSelectedShip();
             controlScheme = titleScreen.getControlScheme();
             if (titleScreen.shouldStart()) {
-                keyb.clearActionKeys();
+                keyboard.clearActionKeys();
                 mouse.clearButtons();
                 syncMouseFromCanvas();
                 titleScreen.resetRequests();
-                gamestate = new Estado_juego(selectedShip, highScore, highScoreStore, controlScheme);
+                gameState = new GameState(selectedShip, highScore, highScoreStore, controlScheme);
                 currentScreen = Screen.PLAYING;
             } else if (titleScreen.shouldQuit()) {
                 exitGame();
@@ -169,45 +169,45 @@ public final class ventana extends JFrame implements Runnable {
         }
 
         ControlScheme prevScheme = controlScheme;
-        gamestate.update();
-        controlScheme = gamestate.getControlScheme();
+        gameState.update();
+        controlScheme = gameState.getControlScheme();
         if (controlScheme == ControlScheme.MOUSE_AIM && prevScheme != ControlScheme.MOUSE_AIM) {
             syncMouseFromCanvas();
         }
-        highScore = Math.max(highScore, gamestate.getHighScore());
+        highScore = Math.max(highScore, gameState.getHighScore());
 
         boolean hideCursor = (controlScheme == ControlScheme.MOUSE_AIM
             && MouseInput.inside
-            && !gamestate.isPaused()
-            && !gamestate.isGameOver());
+            && !gameState.isPaused()
+            && !gameState.isGameOver());
         updateCursorVisibility(hideCursor);
 
-        if (!gamestate.isPaused()) {
-            Vector2D vel = gamestate.getPlayerVelocity();
+        if (!gameState.isPaused()) {
+            Vector2D vel = gameState.getPlayerVelocity();
             starfield.update(-vel.getX() * 0.55 - 0.15, -vel.getY() * 0.55 + 0.08);
         }
 
-        if (gamestate.shouldRestart()) {
-            keyb.clearActionKeys();
+        if (gameState.shouldRestart()) {
+            keyboard.clearActionKeys();
             mouse.clearButtons();
             syncMouseFromCanvas();
-            gamestate = new Estado_juego(selectedShip, highScore, highScoreStore, controlScheme);
-        } else if (gamestate.shouldReturnToTitle()) {
-            keyb.clearActionKeys();
+            gameState = new GameState(selectedShip, highScore, highScoreStore, controlScheme);
+        } else if (gameState.shouldReturnToTitle()) {
+            keyboard.clearActionKeys();
             mouse.clearButtons();
-            Sonidos.propulsor.stop();
+            SoundManager.thruster.stop();
             titleScreen.setHighScore(highScore);
             titleScreen.setControlScheme(controlScheme);
             titleScreen.resetRequests();
             currentScreen = Screen.TITLE;
-        } else if (gamestate.shouldQuitFromGameOver()) {
+        } else if (gameState.shouldQuitFromGameOver()) {
             exitGame();
         }
     }
 
     private void exitGame() {
         running = false;
-        Sonidos.closeAll();
+        SoundManager.closeAll();
         dispose();
         System.exit(0);
     }
@@ -231,13 +231,13 @@ public final class ventana extends JFrame implements Runnable {
                         if (currentScreen == Screen.TITLE) {
                             titleScreen.draw(g2d);
                         } else {
-                            gamestate.draw(g);
+                            gameState.draw(g);
                         }
 
                         if (showFps) {
                             g2d.setFont(Assets.fontTiny);
                             g2d.setColor(new Color(180, 255, 180, 200));
-                            g2d.drawString("FPS: " + fpsrate, 12, Constantes.HEIGHT - 12);
+                            g2d.drawString("FPS: " + fpsRate, 12, Constants.HEIGHT - 12);
                         }
                     } finally {
                         g.dispose();
@@ -249,31 +249,31 @@ public final class ventana extends JFrame implements Runnable {
         }
     }
 
-    private void inicio() {
-        Assets.inicio();
+    private void init() {
+        Assets.init();
         highScoreStore = new HighScoreStore();
         highScore = highScoreStore.getTopScore();
         controlScheme = ControlScheme.loadSaved();
-        starfield = new Starfield(Constantes.WIDTH, Constantes.HEIGHT);
+        starfield = new Starfield(Constants.WIDTH, Constants.HEIGHT);
         titleScreen = new TitleScreen(selectedShip, highScore, highScoreStore, controlScheme);
         currentScreen = Screen.TITLE;
-        Sonidos.espacio.loop();
+        SoundManager.ambient.loop();
     }
 
     @Override
     public void run() {
         long now;
-        long lastTime = System.nanoTime();
+        long lastTime;
         int frames = 0;
         long time = 0;
 
-        inicio();
+        init();
         lastTime = System.nanoTime();
 
         while (running) {
             now = System.nanoTime();
             long elapsed = Math.min(Math.max(0L, now - lastTime), MAX_ELAPSED_NS);
-            delta = Math.min(delta + elapsed / target_time, 3.0);
+            delta = Math.min(delta + elapsed / targetTimeNs, 3.0);
             time += elapsed;
             lastTime = now;
 
@@ -287,7 +287,7 @@ public final class ventana extends JFrame implements Runnable {
                 draw();
                 frames++;
             } else {
-                long remainingNs = (long) ((1.0 - delta) * target_time);
+                long remainingNs = (long) ((1.0 - delta) * targetTimeNs);
                 long sleepMs = (remainingNs - 1_500_000L) / 1_000_000L;
                 try {
                     if (sleepMs >= 1L) {
@@ -299,8 +299,8 @@ public final class ventana extends JFrame implements Runnable {
                     Thread.currentThread().interrupt();
                 }
             }
-            if (time >= 1000000000L) {
-                fpsrate = frames;
+            if (time >= 1_000_000_000L) {
+                fpsRate = frames;
                 frames = 0;
                 time = 0;
             }
@@ -309,7 +309,7 @@ public final class ventana extends JFrame implements Runnable {
 
     private void start() {
         running = true;
-        hilo = new Thread(this);
-        hilo.start();
+        gameThread = new Thread(this);
+        gameThread.start();
     }
 }

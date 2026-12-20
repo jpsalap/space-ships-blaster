@@ -1,15 +1,15 @@
 export const CONSTANTS = Object.freeze({
     WIDTH: 1000,
     HEIGHT: 700,
-    VDISPARO: 100,
-    DELTA_ANGULO: 0.1,
-    ACC: 0.2,
-    J_VEL_MAX: 7.0,
-    TITILAR: 200,
-    SPAWNING_T: 3000,
-    VLASER: 15.0,
-    VASTE: 2.0,
-    ASTEROID_SCORE: 10,
+    FIRE_COOLDOWN_MS: 100,
+    TURN_STEP: 0.1,
+    ACCELERATION: 0.2,
+    PLAYER_MAX_SPEED: 7.0,
+    BLINK_MS: 200,
+    SPAWN_INVULN_MS: 3000,
+    LASER_SPEED: 15.0,
+    ASTEROID_BASE_SPEED: 2.0,
+    ASTEROID_BASE_SCORE: 10,
     FRAME_MS: 1000.0 / 60.0
 });
 
@@ -129,10 +129,10 @@ export function controlSchemeFromId(id) {
 }
 
 export const ASTEROID_SIZE = Object.freeze({
-    BIG: Object.freeze({ name: 'BIG', cantidad: 2, childKey: 'met_m', nextSize: 'MED', points: CONSTANTS.ASTEROID_SCORE }),
-    MED: Object.freeze({ name: 'MED', cantidad: 2, childKey: 'met_s', nextSize: 'SMALL', points: CONSTANTS.ASTEROID_SCORE * 2 }),
-    SMALL: Object.freeze({ name: 'SMALL', cantidad: 2, childKey: 'met_t', nextSize: 'TINY', points: CONSTANTS.ASTEROID_SCORE * 3 }),
-    TINY: Object.freeze({ name: 'TINY', cantidad: 0, childKey: null, nextSize: null, points: CONSTANTS.ASTEROID_SCORE * 4 })
+    BIG: Object.freeze({ name: 'BIG', fragmentCount: 2, childKey: 'met_m', nextSize: 'MED', points: CONSTANTS.ASTEROID_BASE_SCORE }),
+    MED: Object.freeze({ name: 'MED', fragmentCount: 2, childKey: 'met_s', nextSize: 'SMALL', points: CONSTANTS.ASTEROID_BASE_SCORE * 2 }),
+    SMALL: Object.freeze({ name: 'SMALL', fragmentCount: 2, childKey: 'met_t', nextSize: 'TINY', points: CONSTANTS.ASTEROID_BASE_SCORE * 3 }),
+    TINY: Object.freeze({ name: 'TINY', fragmentCount: 0, childKey: null, nextSize: null, points: CONSTANTS.ASTEROID_BASE_SCORE * 4 })
 });
 
 export function drawRoundRect(ctx, x, y, w, h, r) {

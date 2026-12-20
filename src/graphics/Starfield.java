@@ -1,6 +1,6 @@
 package graphics;
 
-import GameObjects.Constantes;
+import GameObjects.Constants;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.MultipleGradientPaint;
@@ -125,10 +125,10 @@ public class Starfield {
             s.y += driftY * speedFactor;
             s.twinklePhase += s.twinkleSpeed;
 
-            if (s.x < 0) s.x += Constantes.WIDTH;
-            if (s.x >= Constantes.WIDTH) s.x -= Constantes.WIDTH;
-            if (s.y < 0) s.y += Constantes.HEIGHT;
-            if (s.y >= Constantes.HEIGHT) s.y -= Constantes.HEIGHT;
+            if (s.x < 0) s.x += Constants.WIDTH;
+            if (s.x >= Constants.WIDTH) s.x -= Constants.WIDTH;
+            if (s.y < 0) s.y += Constants.HEIGHT;
+            if (s.y >= Constants.HEIGHT) s.y -= Constants.HEIGHT;
         }
     }
 

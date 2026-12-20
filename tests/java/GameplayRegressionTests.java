@@ -1,10 +1,11 @@
 import GameObjects.Asteroid;
-import GameObjects.Constantes;
-import GameObjects.Jugador;
+import GameObjects.Constants;
 import GameObjects.Laser;
-import GameObjects.Moving_obj;
+import GameObjects.MovingObject;
+import GameObjects.Player;
 import GameObjects.ShipStyle;
 import GameObjects.Size;
+import GameObjects.Ufo;
 import graphics.Assets;
 import input.ControlScheme;
 import input.Keyboard;
@@ -23,7 +24,7 @@ import java.util.Map;
 import javax.swing.JPanel;
 import main.HighScoreStore;
 import math.Vector2D;
-import states.Estado_juego;
+import states.GameState;
 import states.ScoreManager;
 import states.WaveManager;
 
@@ -37,7 +38,7 @@ public final class GameplayRegressionTests {
 
     public static void main(String[] args) {
         System.setProperty("java.awt.headless", "true");
-        Assets.inicio();
+        Assets.init();
 
         runTest("wrappedDistance accounts for screen wrapping", new TestBody() {
             @Override
@@ -103,6 +104,12 @@ public final class GameplayRegressionTests {
             @Override
             public void run() {
                 testWaveManagerProgressionAndSpeedCap();
+            }
+        });
+        runTest("CollisionSystem handles wrapped hits, shields, and late-wave spatial grid pruning", new TestBody() {
+            @Override
+            public void run() {
+                testCollisionSystemWrappedAndSpatialGrid();
             }
         });
         runTest("Java gameplay constants match shared config/gameplay.json", new TestBody() {
@@ -174,9 +181,9 @@ public final class GameplayRegressionTests {
         return f;
     }
 
-    private static int countPlayerLasers(Estado_juego state) {
+    private static int countPlayerLasers(GameState state) {
         int count = 0;
-        for (Moving_obj obj : state.getMoving_obj()) {
+        for (MovingObject obj : state.getMovingObjects()) {
             if (obj instanceof Laser && !((Laser) obj).isFromEnemy()) {
                 count++;
             }
@@ -185,35 +192,35 @@ public final class GameplayRegressionTests {
     }
 
     private static void testWrappedDistanceMath() {
-        assertNear(5.0, Estado_juego.wrappedDistance(500, 5, 500, Constantes.HEIGHT), 1e-6,
+        assertNear(5.0, GameState.wrappedDistance(500, 5, 500, Constants.HEIGHT), 1e-6,
             "Vertical wrap distance across top/bottom edges");
-        assertNear(10.0, Estado_juego.wrappedDistance(5, 350, Constantes.WIDTH - 5, 350), 1e-6,
+        assertNear(10.0, GameState.wrappedDistance(5, 350, Constants.WIDTH - 5, 350), 1e-6,
             "Horizontal wrap distance across left/right edges");
-        assertNear(10.0, Estado_juego.wrappedDistance(3, 4, Constantes.WIDTH - 3, Constantes.HEIGHT - 4), 1e-6,
+        assertNear(10.0, GameState.wrappedDistance(3, 4, Constants.WIDTH - 3, Constants.HEIGHT - 4), 1e-6,
             "Corner wrap distance");
-        assertNear(39.0, Estado_juego.wrappedDistance(Constantes.WIDTH + 49, 100, 10, 100), 1e-6,
+        assertNear(39.0, GameState.wrappedDistance(Constants.WIDTH + 49, 100, 10, 100), 1e-6,
             "Wrapped distance normalizes coordinates past screen bounds");
     }
 
     private static void testSafeAsteroidSpawnNearEdges() {
-        Estado_juego state = new Estado_juego(ShipStyle.BLUE, 0, null, ControlScheme.CLASSIC);
-        Jugador player = state.getJugador();
+        GameState state = new GameState(ShipStyle.BLUE, 0, null, ControlScheme.CLASSIC);
+        Player player = state.getPlayer();
         int spriteW = Assets.met_g[0].getWidth();
         int spriteH = Assets.met_g[0].getHeight();
 
         double[][] edgeCenters = {
             { 500.0, 5.0 },
-            { 500.0, Constantes.HEIGHT - 5.0 },
+            { 500.0, Constants.HEIGHT - 5.0 },
             { 5.0, 350.0 },
             { 5.0, 5.0 }
         };
 
         for (double[] c : edgeCenters) {
-            player.setPosicion(new Vector2D(c[0] - Jugador.SHIP_SIZE / 2.0, c[1] - Jugador.SHIP_SIZE / 2.0));
+            player.setPosition(new Vector2D(c[0] - Player.SHIP_SIZE / 2.0, c[1] - Player.SHIP_SIZE / 2.0));
             Vector2D pc = player.getCenter();
             for (int i = 0; i < 200; i++) {
                 Vector2D spawn = state.findSafeEdgeSpawn(spriteW, spriteH);
-                double dist = Estado_juego.wrappedDistance(
+                double dist = GameState.wrappedDistance(
                     spawn.getX() + spriteW / 2.0,
                     spawn.getY() + spriteH / 2.0,
                     pc.getX(),
@@ -230,10 +237,10 @@ public final class GameplayRegressionTests {
 
     private static void testNoPointsAfterGameOverZeroScore() throws Exception {
         HighScoreStore store = new HighScoreStore(newTempScoreFile());
-        Estado_juego state = new Estado_juego(ShipStyle.BLUE, 0, store, ControlScheme.CLASSIC);
-        ArrayList<Moving_obj> objs = state.getMoving_obj();
+        GameState state = new GameState(ShipStyle.BLUE, 0, store, ControlScheme.CLASSIC);
+        ArrayList<MovingObject> objs = state.getMovingObjects();
         objs.clear();
-        Jugador player = state.getJugador();
+        Player player = state.getPlayer();
         objs.add(player);
 
         BufferedImage astTex = Assets.met_g[0];
@@ -249,7 +256,7 @@ public final class GameplayRegressionTests {
         Laser inFlight = new Laser(
             new Vector2D(target.getCenterX() - 40, target.getCenterY()),
             new Vector2D(1, 0),
-            Constantes.vlaser,
+            Constants.LASER_SPEED,
             Math.PI / 2.0,
             ShipStyle.BLUE.getLaserTexture(),
             state,
@@ -262,28 +269,28 @@ public final class GameplayRegressionTests {
         state.update();
 
         assertTrue(state.isGameOver(), "State should be in Game Over after losing final life");
-        assertEquals(0, state.getPuntaje(), "Score at death should be 0");
+        assertEquals(0, state.getScore(), "Score at death should be 0");
         assertTrue(!state.isEnteringName(), "0-point run should not prompt for leaderboard name");
 
         for (int i = 0; i < 10; i++) {
             state.update();
         }
-        assertEquals(0, state.getPuntaje(), "Score must remain 0 after Game Over updates");
+        assertEquals(0, state.getScore(), "Score must remain 0 after Game Over updates");
         assertEquals(0, countPlayerLasers(state), "Active lasers should be cleared on Game Over");
         assertTrue(!state.isEnteringName(), "Name entry must remain false when score is 0");
-        assertTrue(store.qualifies(state.getPuntaje(), state.getWave()) == state.isEnteringName(),
+        assertTrue(store.qualifies(state.getScore(), state.getWave()) == state.isEnteringName(),
             "Leaderboard qualification must match name-entry prompt");
 
         state.addScore(40);
-        assertEquals(0, state.getPuntaje(), "addScore after Game Over must not mutate score");
+        assertEquals(0, state.getScore(), "addScore after Game Over must not mutate score");
     }
 
     private static void testNoScoreDriftDuringGameOverNameEntry() throws Exception {
         HighScoreStore store = new HighScoreStore(newTempScoreFile());
-        Estado_juego state = new Estado_juego(ShipStyle.BLUE, 0, store, ControlScheme.CLASSIC);
-        ArrayList<Moving_obj> objs = state.getMoving_obj();
+        GameState state = new GameState(ShipStyle.BLUE, 0, store, ControlScheme.CLASSIC);
+        ArrayList<MovingObject> objs = state.getMovingObjects();
         objs.clear();
-        Jugador player = state.getJugador();
+        Player player = state.getPlayer();
         objs.add(player);
 
         state.addScore(100);
@@ -300,7 +307,7 @@ public final class GameplayRegressionTests {
         objs.add(new Laser(
             new Vector2D(target.getCenterX() - 35, target.getCenterY()),
             new Vector2D(1, 0),
-            Constantes.vlaser,
+            Constants.LASER_SPEED,
             Math.PI / 2.0,
             ShipStyle.BLUE.getLaserTexture(),
             state,
@@ -313,19 +320,19 @@ public final class GameplayRegressionTests {
 
         assertTrue(state.isGameOver(), "State should be in Game Over");
         assertTrue(state.isEnteringName(), "Qualifying run should prompt for pilot name");
-        assertEquals(100, state.getPuntaje(), "Score should be 100 at death");
+        assertEquals(100, state.getScore(), "Score should be 100 at death");
 
         for (int i = 0; i < 10; i++) {
             state.update();
         }
-        assertEquals(100, state.getPuntaje(), "Score must not drift during Game Over name entry");
+        assertEquals(100, state.getScore(), "Score must not drift during Game Over name entry");
     }
 
     private static void testQuickSpaceTapFiresShot() {
-        Estado_juego state = new Estado_juego(ShipStyle.BLUE, 0, null, ControlScheme.CLASSIC);
-        state.getMoving_obj().clear();
-        Jugador player = state.getJugador();
-        state.getMoving_obj().add(player);
+        GameState state = new GameState(ShipStyle.BLUE, 0, null, ControlScheme.CLASSIC);
+        state.getMovingObjects().clear();
+        Player player = state.getPlayer();
+        state.getMovingObjects().add(player);
 
         Keyboard kb = new Keyboard();
         kb.clearAllKeys();
@@ -348,10 +355,10 @@ public final class GameplayRegressionTests {
     }
 
     private static void testQuickLeftClickFiresShotInMouseAim() {
-        Estado_juego state = new Estado_juego(ShipStyle.BLUE, 0, null, ControlScheme.MOUSE_AIM);
-        state.getMoving_obj().clear();
-        Jugador player = state.getJugador();
-        state.getMoving_obj().add(player);
+        GameState state = new GameState(ShipStyle.BLUE, 0, null, ControlScheme.MOUSE_AIM);
+        state.getMovingObjects().clear();
+        Player player = state.getPlayer();
+        state.getMovingObjects().add(player);
 
         Keyboard kb = new Keyboard();
         kb.clearAllKeys();
@@ -417,10 +424,10 @@ public final class GameplayRegressionTests {
         store.record("P4", 200, 2, ShipStyle.BLUE);
         store.record("P5", 100, 1, ShipStyle.BLUE);
 
-        Estado_juego state = new Estado_juego(ShipStyle.BLUE, 0, store, ControlScheme.CLASSIC);
-        ArrayList<Moving_obj> objs = state.getMoving_obj();
+        GameState state = new GameState(ShipStyle.BLUE, 0, store, ControlScheme.CLASSIC);
+        ArrayList<MovingObject> objs = state.getMovingObjects();
         objs.clear();
-        Jugador player = state.getJugador();
+        Player player = state.getPlayer();
         objs.add(player);
         state.update();
         assertEquals(2, state.getWave(), "Clearing wave 1 asteroids should advance to wave 2");
@@ -437,16 +444,16 @@ public final class GameplayRegressionTests {
     }
 
     private static void testIndependentSessionLives() {
-        Estado_juego sessionA = new Estado_juego(ShipStyle.BLUE, 0, null, ControlScheme.CLASSIC);
+        GameState sessionA = new GameState(ShipStyle.BLUE, 0, null, ControlScheme.CLASSIC);
         sessionA.setLives(1);
         assertEquals(1, sessionA.getLives(), "Session A lives should be 1");
 
-        Estado_juego sessionB = new Estado_juego(ShipStyle.RED, 0, null, ControlScheme.DIRECT);
-        assertEquals(Estado_juego.STARTING_LIVES, sessionB.getLives(), "Session B should start with default lives");
+        GameState sessionB = new GameState(ShipStyle.RED, 0, null, ControlScheme.DIRECT);
+        assertEquals(GameState.STARTING_LIVES, sessionB.getLives(), "Session B should start with default lives");
         assertEquals(1, sessionA.getLives(), "Creating Session B must not reset Session A lives");
 
-        sessionB.restarvida();
-        assertEquals(Estado_juego.STARTING_LIVES - 1, sessionB.getLives(), "Session B should lose 1 life");
+        sessionB.loseLife();
+        assertEquals(GameState.STARTING_LIVES - 1, sessionB.getLives(), "Session B should lose 1 life");
         assertEquals(1, sessionA.getLives(), "Session A lives must remain isolated from Session B");
     }
 
@@ -470,13 +477,11 @@ public final class GameplayRegressionTests {
         }
         assertEquals(4, sm.getComboMultiplier(), "14 kills should reach x4");
 
-        // Letting combo window expire resets multiplier to x1
         for (int t = 0; t < ScoreManager.COMBO_WINDOW; t++) {
             sm.tick();
         }
         assertEquals(1, sm.getComboMultiplier(), "Expired combo timer should reset multiplier");
 
-        // Extra life milestones: 5000, then +7500 (12500), then +10000 (22500)
         ScoreManager livesSm = new ScoreManager(0);
         assertEquals(0, livesSm.addScore(4999, true), "Below 5000 earns 0 extra lives");
         assertEquals(1, livesSm.addScore(1, true), "Reaching 5000 earns 1st extra life");
@@ -503,6 +508,101 @@ public final class GameplayRegressionTests {
         assertNear(2.8, wm.getWaveSpeedMultiplier(), 1e-6, "Wave speed multiplier caps at 2.8");
     }
 
+    private static void testCollisionSystemWrappedAndSpatialGrid() {
+        GameState state = new GameState(ShipStyle.BLUE, 0, null, ControlScheme.CLASSIC);
+        ArrayList<MovingObject> objs = state.getMovingObjects();
+        objs.clear();
+        Player player = state.getPlayer();
+        player.setPosition(new Vector2D(500, 350));
+        objs.add(player);
+
+        // Populate 120 non-overlapping small asteroids across the playfield to activate the spatial grid
+        BufferedImage tinyTex = Assets.met_t[0];
+        for (int i = 0; i < 120; i++) {
+            double ax = (i % 15) * 62.0 + 30.0;
+            double ay = (i / 15) * 80.0 + 30.0;
+            if (Math.abs(ax - 522) < 60 && Math.abs(ay - 372) < 60) {
+                ay = 650.0;
+            }
+            objs.add(new Asteroid(new Vector2D(ax, ay), new Vector2D(0, 0), 0.0, tinyTex, state, Size.TINY));
+        }
+
+        // Place one target asteroid right on the left edge (center x=2, y=10) and a player laser on the right edge (x=998, y=10)
+        Asteroid wrappedTarget = new Asteroid(
+            new Vector2D(2 - tinyTex.getWidth() / 2.0, 10 - tinyTex.getHeight() / 2.0),
+            new Vector2D(0, 0),
+            0.0,
+            tinyTex,
+            state,
+            Size.TINY
+        );
+        objs.add(wrappedTarget);
+        Laser wrappedLaser = new Laser(
+            new Vector2D(998, 10),
+            new Vector2D(0, 0),
+            0.0,
+            0.0,
+            ShipStyle.BLUE.getLaserTexture(),
+            state,
+            false
+        );
+        objs.add(wrappedLaser);
+
+        // Add 23 more player lasers in empty regions to verify grid pruning drastically cuts pair checks
+        for (int i = 0; i < 23; i++) {
+            objs.add(new Laser(
+                new Vector2D(50 + i * 35, 680),
+                new Vector2D(0, 0),
+                0.0,
+                0.0,
+                ShipStyle.BLUE.getLaserTexture(),
+                state,
+                false
+            ));
+        }
+
+        // Add an enemy laser overlapping an asteroid: enemy laser must NOT destroy asteroids
+        Asteroid enemySafeAst = (Asteroid) objs.get(1);
+        Laser enemyBolt = new Laser(
+            new Vector2D(enemySafeAst.getCenterX(), enemySafeAst.getCenterY()),
+            new Vector2D(0, 0),
+            0.0,
+            0.0,
+            Assets.redLaser,
+            state,
+            true
+        );
+        objs.add(enemyBolt);
+
+        // Add a UFO on opposite side of screen from player (non-wrapped!)
+        Ufo ufo = new Ufo(true, 350, 3, state);
+        objs.add(ufo);
+
+        state.getCollisionSystem().resolve(objs, player, state);
+        long checks = state.getCollisionSystem().getLastPairChecks();
+
+        assertTrue(wrappedTarget.isDead() && wrappedLaser.isDead(), "Spatial grid must detect wrapped-edge laser hit");
+        assertTrue(!enemySafeAst.isDead(), "Enemy laser must never destroy asteroids");
+        assertTrue(state.getScore() > 0, "Wrapped laser hit should award asteroid points");
+        assertTrue(checks < 600, "Spatial grid should prune late-wave pair checks well below O(N^2) (24*121=2904), got " + checks);
+
+        // Verify shield absorbs asteroid impact without costing a life
+        int livesBefore = state.getLives();
+        player.activateShield();
+        Asteroid shieldAst = new Asteroid(
+            new Vector2D(player.getCenterX() - tinyTex.getWidth() / 2.0, player.getCenterY() - tinyTex.getHeight() / 2.0),
+            new Vector2D(0, 0),
+            0.0,
+            tinyTex,
+            state,
+            Size.TINY
+        );
+        objs.add(shieldAst);
+        state.getCollisionSystem().resolve(objs, player, state);
+        assertTrue(shieldAst.isDead(), "Shield should destroy colliding asteroid");
+        assertEquals(livesBefore, state.getLives(), "Shield absorb must not reduce player lives");
+    }
+
     @SuppressWarnings("unchecked")
     private static void testSharedGameplayConfigParity() throws Exception {
         File cfgFile = new File("config/gameplay.json");
@@ -511,22 +611,22 @@ public final class GameplayRegressionTests {
         Map<String, Object> root = (Map<String, Object>) new MiniJsonParser(json).parseValue();
 
         Map<String, Object> viewport = (Map<String, Object>) root.get("viewport");
-        assertEquals(asInt(viewport.get("width")), Constantes.WIDTH, "viewport.width mismatch");
-        assertEquals(asInt(viewport.get("height")), Constantes.HEIGHT, "viewport.height mismatch");
+        assertEquals(asInt(viewport.get("width")), Constants.WIDTH, "viewport.width mismatch");
+        assertEquals(asInt(viewport.get("height")), Constants.HEIGHT, "viewport.height mismatch");
 
         Map<String, Object> player = (Map<String, Object>) root.get("player");
-        assertEquals(asInt(player.get("startingLives")), Estado_juego.STARTING_LIVES, "player.startingLives mismatch");
-        assertEquals(asInt(player.get("maxLives")), Estado_juego.MAX_LIVES, "player.maxLives mismatch");
-        assertEquals(asInt(player.get("shipSize")), Jugador.SHIP_SIZE, "player.shipSize mismatch");
-        assertNear(asDouble(player.get("laserSpeed")), Constantes.vlaser, 1e-6, "player.laserSpeed mismatch");
-        assertEquals(asInt(player.get("spawnInvulnMs")), (int) Constantes.spawing_t, "player.spawnInvulnMs mismatch");
-        assertEquals(asInt(player.get("blinkMs")), (int) Constantes.titilar, "player.blinkMs mismatch");
-        assertEquals(asInt(player.get("powerupDurationFrames")), Jugador.POWERUP_DURATION, "player.powerupDurationFrames mismatch");
-        assertEquals(asInt(player.get("dashDurationFrames")), Jugador.DASH_DURATION, "player.dashDurationFrames mismatch");
-        assertEquals(asInt(player.get("dashCooldownFrames")), Jugador.DASH_COOLDOWN, "player.dashCooldownFrames mismatch");
+        assertEquals(asInt(player.get("startingLives")), GameState.STARTING_LIVES, "player.startingLives mismatch");
+        assertEquals(asInt(player.get("maxLives")), GameState.MAX_LIVES, "player.maxLives mismatch");
+        assertEquals(asInt(player.get("shipSize")), Player.SHIP_SIZE, "player.shipSize mismatch");
+        assertNear(asDouble(player.get("laserSpeed")), Constants.LASER_SPEED, 1e-6, "player.laserSpeed mismatch");
+        assertEquals(asInt(player.get("spawnInvulnMs")), (int) Constants.SPAWN_INVULN_MS, "player.spawnInvulnMs mismatch");
+        assertEquals(asInt(player.get("blinkMs")), (int) Constants.BLINK_MS, "player.blinkMs mismatch");
+        assertEquals(asInt(player.get("powerupDurationFrames")), Player.POWERUP_DURATION, "player.powerupDurationFrames mismatch");
+        assertEquals(asInt(player.get("dashDurationFrames")), Player.DASH_DURATION, "player.dashDurationFrames mismatch");
+        assertEquals(asInt(player.get("dashCooldownFrames")), Player.DASH_COOLDOWN, "player.dashCooldownFrames mismatch");
 
         Map<String, Object> scoring = (Map<String, Object>) root.get("scoring");
-        assertEquals(asInt(scoring.get("asteroidBaseScore")), Constantes.asteroid_score, "scoring.asteroidBaseScore mismatch");
+        assertEquals(asInt(scoring.get("asteroidBaseScore")), Constants.ASTEROID_BASE_SCORE, "scoring.asteroidBaseScore mismatch");
         assertEquals(asInt(scoring.get("ufoBaseScore")), ScoreManager.UFO_BASE_SCORE, "scoring.ufoBaseScore mismatch");
         assertEquals(asInt(scoring.get("comboWindowFrames")), ScoreManager.COMBO_WINDOW, "scoring.comboWindowFrames mismatch");
         assertEquals(asInt(scoring.get("comboTier2Kills")), ScoreManager.COMBO_TIER_2_KILLS, "scoring.comboTier2Kills mismatch");
@@ -538,7 +638,7 @@ public final class GameplayRegressionTests {
 
         Map<String, Object> waves = (Map<String, Object>) root.get("waves");
         assertEquals(asInt(waves.get("initialAsteroids")), WaveManager.INITIAL_ASTEROIDS, "waves.initialAsteroids mismatch");
-        assertNear(asDouble(waves.get("asteroidBaseSpeed")), Constantes.vaste, 1e-6, "waves.asteroidBaseSpeed mismatch");
+        assertNear(asDouble(waves.get("asteroidBaseSpeed")), Constants.ASTEROID_BASE_SPEED, 1e-6, "waves.asteroidBaseSpeed mismatch");
         assertEquals(asInt(waves.get("waveBannerDurationFrames")), WaveManager.WAVE_BANNER_DURATION, "waves.waveBannerDurationFrames mismatch");
         assertNear(asDouble(waves.get("speedIncrementPerWave")), WaveManager.SPEED_INCREMENT_PER_WAVE, 1e-6, "waves.speedIncrementPerWave mismatch");
         assertNear(asDouble(waves.get("maxSpeedBonus")), WaveManager.MAX_SPEED_BONUS, 1e-6, "waves.maxSpeedBonus mismatch");
@@ -573,8 +673,8 @@ public final class GameplayRegressionTests {
     }
 
     private static void testHeadlessSimulationAndRenderSmoke() {
-        Estado_juego state = new Estado_juego(ShipStyle.GREEN, 0, null, ControlScheme.DIRECT);
-        BufferedImage frame = new BufferedImage(Constantes.WIDTH, Constantes.HEIGHT, BufferedImage.TYPE_INT_ARGB);
+        GameState state = new GameState(ShipStyle.GREEN, 0, null, ControlScheme.DIRECT);
+        BufferedImage frame = new BufferedImage(Constants.WIDTH, Constants.HEIGHT, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2d = frame.createGraphics();
         try {
             for (int i = 0; i < 120; i++) {
@@ -587,7 +687,6 @@ public final class GameplayRegressionTests {
         assertTrue(state.getWave() >= 1, "Wave should remain valid after 120 headless frames");
     }
 
-    // Minimal zero-dependency JSON parser for verifying config/gameplay.json
     private static final class MiniJsonParser {
         private final String s;
         private int pos = 0;
@@ -610,7 +709,7 @@ public final class GameplayRegressionTests {
 
         private Map<String, Object> parseObject() {
             Map<String, Object> map = new LinkedHashMap<String, Object>();
-            pos++; // '{'
+            pos++;
             skipWs();
             if (s.charAt(pos) == '}') {
                 pos++;
@@ -620,7 +719,7 @@ public final class GameplayRegressionTests {
                 skipWs();
                 String key = parseString();
                 skipWs();
-                pos++; // ':'
+                pos++;
                 Object val = parseValue();
                 map.put(key, val);
                 skipWs();
@@ -632,7 +731,7 @@ public final class GameplayRegressionTests {
 
         private List<Object> parseArray() {
             List<Object> list = new ArrayList<Object>();
-            pos++; // '['
+            pos++;
             skipWs();
             if (s.charAt(pos) == ']') {
                 pos++;
@@ -648,7 +747,7 @@ public final class GameplayRegressionTests {
         }
 
         private String parseString() {
-            pos++; // '"'
+            pos++;
             StringBuilder sb = new StringBuilder();
             while (pos < s.length()) {
                 char c = s.charAt(pos++);

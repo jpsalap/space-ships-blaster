@@ -25,7 +25,7 @@ public class Assets {
     public static BufferedImage[] expl = new BufferedImage[9];
     public static BufferedImage[] num = new BufferedImage[11];
 
-    public static void inicio() {
+    public static void init() {
         playerBlue = Loader.ImageLoader("/naves/ship_blue.png");
         playerGreen = Loader.ImageLoader("/naves/ship_green.png");
         playerRed = Loader.ImageLoader("/naves/ship_red.png");

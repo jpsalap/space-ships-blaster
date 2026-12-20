@@ -17,7 +17,7 @@ function dbToLinear(db) {
     return Math.pow(10, db / 20);
 }
 
-class SoundManager {
+class SoundController {
     constructor() {
         this.ctx = null;
         this.masterGain = null;
@@ -269,4 +269,4 @@ class SoundManager {
     }
 }
 
-export const Sonidos = new SoundManager();
+export const SoundManager = new SoundController();

@@ -1,5 +1,5 @@
 import { Assets } from './assets.js';
-import { Sonidos } from './audio.js';
+import { SoundManager } from './audio.js';
 import { CONSTANTS, brighter, drawRoundRect, rgba } from './constants.js';
 import { MouseInput } from './input.js';
 import { POWERUP_TYPES } from './powerup.js';
@@ -110,7 +110,7 @@ function drawWaveHud(ctx, state) {
     ctx.font = Assets.fontSmall;
     ctx.fillStyle = 'rgba(185, 205, 235, 0.824)';
     drawCenteredString(ctx, `WAVE ${state.wave}`, 42);
-    if (Sonidos.isMuted()) {
+    if (SoundManager.isMuted()) {
         ctx.font = Assets.fontTiny;
         ctx.fillStyle = 'rgba(235, 110, 100, 0.824)';
         drawCenteredString(ctx, 'MUTED (M)', 62);
@@ -196,7 +196,7 @@ function drawPaused(ctx, state) {
     drawCenteredString(ctx, 'PRESS ENTER FOR TITLE SCREEN', centerY + 92);
 
     ctx.fillStyle = 'rgb(145, 160, 185)';
-    drawCenteredString(ctx, `PRESS M TO ${Sonidos.isMuted() ? 'UNMUTE' : 'MUTE'} SOUND`, centerY + 122);
+    drawCenteredString(ctx, `PRESS M TO ${SoundManager.isMuted() ? 'UNMUTE' : 'MUTE'} SOUND`, centerY + 122);
 }
 
 function drawGameOver(ctx, state) {
@@ -204,7 +204,7 @@ function drawGameOver(ctx, state) {
     ctx.fillRect(0, 0, CONSTANTS.WIDTH, CONSTANTS.HEIGHT);
 
     const sm = state.scoreManager;
-    const puntaje = sm.score;
+    const score = sm.score;
     const highScore = sm.highScore;
     const newHighScore = sm.newHighScore;
     const wave = state.wave;
@@ -216,7 +216,7 @@ function drawGameOver(ctx, state) {
 
     ctx.font = Assets.fontMed;
     ctx.fillStyle = '#FFFFFF';
-    drawCenteredString(ctx, `SCORE: ${puntaje}   (WAVE ${wave})`, topY + 52);
+    drawCenteredString(ctx, `SCORE: ${score}   (WAVE ${wave})`, topY + 52);
 
     if (state.enteringName) {
         const accent = state.shipStyle.accent;
@@ -261,7 +261,7 @@ function drawGameOver(ctx, state) {
     }
 
     ctx.font = Assets.fontSmall;
-    if (newHighScore && puntaje > 0) {
+    if (newHighScore && score > 0) {
         ctx.fillStyle = 'rgb(255, 215, 80)';
         drawCenteredString(ctx, 'NEW HIGH SCORE!', topY + 84);
     } else if (state.leaderboardRank > 0) {
@@ -296,7 +296,7 @@ function drawGameOver(ctx, state) {
         for (let i = 0; i < entries.length; i++) {
             const e = entries[i];
             const ry = py + 50 + i * rowH;
-            const isMine = i + 1 === state.leaderboardRank && e.score === puntaje;
+            const isMine = i + 1 === state.leaderboardRank && e.score === score;
             ctx.fillStyle = isMine ? 'rgb(255, 220, 85)' : 'rgb(220, 230, 245)';
             ctx.fillText(`#${i + 1}  ${e.playerName}`, px + 22, ry);
             ctx.fillText(String(e.score), px + 215, ry);

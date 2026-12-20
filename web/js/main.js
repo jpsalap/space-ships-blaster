@@ -1,5 +1,5 @@
 import { Assets } from './assets.js';
-import { Sonidos } from './audio.js';
+import { SoundManager } from './audio.js';
 import { CONSTANTS, SHIP_STYLES, nextControlScheme } from './constants.js';
 import { GameState } from './gameState.js';
 import { Keyboard, MouseInput, attachInputListeners } from './input.js';
@@ -60,7 +60,7 @@ function updateCursorMode(mode) {
 
 function syncToolbarUI() {
     if (btnMute) {
-        const muted = Sonidos.isMuted();
+        const muted = SoundManager.isMuted();
         btnMute.textContent = muted ? 'Sound: Off (M)' : 'Sound: On (M)';
         btnMute.classList.toggle('is-muted', muted);
     }
@@ -68,7 +68,7 @@ function syncToolbarUI() {
         btnControls.textContent = `Controls: ${controlScheme.label} (C)`;
     }
     if (audioBadge) {
-        const showPrompt = !Sonidos.isUnlocked() && !Sonidos.isMuted();
+        const showPrompt = !SoundManager.isUnlocked() && !SoundManager.isMuted();
         audioBadge.classList.toggle('is-hidden', !showPrompt);
     }
 }
@@ -79,7 +79,7 @@ function updateGame() {
 
     const typingName = currentScreen === 'PLAYING' && gameState && gameState.enteringName;
     if (!typingName && Keyboard.mutePressed) {
-        Sonidos.toggleMute();
+        SoundManager.toggleMute();
         syncToolbarUI();
     }
     if (Keyboard.fpsPressed) {
@@ -131,7 +131,7 @@ function updateGame() {
     } else if (gameState.returnToTitle) {
         Keyboard.clearActionKeys();
         MouseInput.clearButtons();
-        Sonidos.stopThruster();
+        SoundManager.stopThruster();
         titleScreen.setHighScore(highScore);
         titleScreen.setControlScheme(controlScheme);
         titleScreen.resetRequests();
@@ -212,27 +212,27 @@ async function hydrateLatestReleaseLinks() {
 function bindToolbarButtons() {
     if (btnMute) {
         btnMute.addEventListener('click', () => {
-            Sonidos.unlock();
-            Sonidos.toggleMute();
+            SoundManager.unlock();
+            SoundManager.toggleMute();
             syncToolbarUI();
             btnMute.blur();
         });
     }
     if (btnControls) {
         btnControls.addEventListener('click', () => {
-            Sonidos.unlock();
+            SoundManager.unlock();
             controlScheme = nextControlScheme(controlScheme);
             saveControlScheme(controlScheme);
             if (titleScreen) titleScreen.setControlScheme(controlScheme);
             if (gameState) gameState.setControlScheme(controlScheme);
-            Sonidos.play('disparo');
+            SoundManager.play('disparo');
             syncToolbarUI();
             btnControls.blur();
         });
     }
     if (btnFullscreen) {
         btnFullscreen.addEventListener('click', () => {
-            Sonidos.unlock();
+            SoundManager.unlock();
             if (!document.fullscreenElement) {
                 stageEl.requestFullscreen?.().catch(() => {});
             } else {
@@ -246,7 +246,7 @@ function bindToolbarButtons() {
     }
     if (audioBadge) {
         audioBadge.addEventListener('click', () => {
-            Sonidos.unlock().then(syncToolbarUI);
+            SoundManager.unlock().then(syncToolbarUI);
             audioBadge.blur();
             canvas.focus({ preventScroll: true });
         });
@@ -275,7 +275,7 @@ async function boot() {
                 assetTotal = t;
                 updateProgress();
             }),
-            Sonidos.preload((d, t) => {
+            SoundManager.preload((d, t) => {
                 soundDone = d;
                 soundTotal = t;
                 updateProgress();
@@ -294,12 +294,12 @@ async function boot() {
     titleScreen = new TitleScreen(selectedShip, highScore, highScoreStore, controlScheme);
 
     Keyboard.isTextEntryActive = () => currentScreen === 'PLAYING' && Boolean(gameState && gameState.enteringName);
-    Sonidos.onStateChange = syncToolbarUI;
+    SoundManager.onStateChange = syncToolbarUI;
 
     attachInputListeners(
         canvas,
         () => {
-            Sonidos.unlock().then(syncToolbarUI);
+            SoundManager.unlock().then(syncToolbarUI);
         },
         () => {
             if (currentScreen === 'PLAYING' && gameState) {
@@ -309,7 +309,7 @@ async function boot() {
     );
 
     bindToolbarButtons();
-    Sonidos.loopAmbient();
+    SoundManager.loopAmbient();
     syncToolbarUI();
     hydrateLatestReleaseLinks();
 
@@ -317,7 +317,7 @@ async function boot() {
         loadingOverlay.classList.add('is-hidden');
     }
 
-    // 60 Hz fixed-timestep loop matching desktop ventana.java
+    // 60 Hz fixed-timestep loop matching desktop GameWindow.java
     let lastTime = performance.now();
     let delta = 0;
     let frames = 0;

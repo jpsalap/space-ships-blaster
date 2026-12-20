@@ -1,6 +1,6 @@
 package states;
 
-import GameObjects.Constantes;
+import GameObjects.Constants;
 import GameObjects.ShipStyle;
 import graphics.Assets;
 import input.ControlScheme;
@@ -17,7 +17,7 @@ import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Random;
 import main.HighScoreStore;
-import main.Sonidos;
+import main.SoundManager;
 
 public class TitleScreen {
     private static class AmbientRock {
@@ -53,8 +53,8 @@ public class TitleScreen {
         rocks = new AmbientRock[7];
         for (int i = 0; i < rocks.length; i++) {
             AmbientRock r = new AmbientRock();
-            r.x = rng.nextDouble() * Constantes.WIDTH;
-            r.y = rng.nextDouble() * Constantes.HEIGHT;
+            r.x = rng.nextDouble() * Constants.WIDTH;
+            r.y = rng.nextDouble() * Constants.HEIGHT;
             double a = rng.nextDouble() * Math.PI * 2;
             double sp = 0.4 + rng.nextDouble() * 1.1;
             r.vx = Math.cos(a) * sp;
@@ -97,10 +97,10 @@ public class TitleScreen {
             r.angle += r.rotSpeed;
             int w = r.sprite.getWidth();
             int h = r.sprite.getHeight();
-            if (r.x > Constantes.WIDTH) r.x = -w;
-            else if (r.x < -w) r.x = Constantes.WIDTH;
-            if (r.y > Constantes.HEIGHT) r.y = -h;
-            else if (r.y < -h) r.y = Constantes.HEIGHT;
+            if (r.x > Constants.WIDTH) r.x = -w;
+            else if (r.x < -w) r.x = Constants.WIDTH;
+            if (r.y > Constants.HEIGHT) r.y = -h;
+            else if (r.y < -h) r.y = Constants.HEIGHT;
         }
 
         if (Keyboard.scoresPressed) {
@@ -116,16 +116,16 @@ public class TitleScreen {
 
         if (Keyboard.leftPressed) {
             selectedShip = selectedShip.prev();
-            Sonidos.Disparo.play();
+            SoundManager.laser.play();
         } else if (Keyboard.rightPressed) {
             selectedShip = selectedShip.next();
-            Sonidos.Disparo.play();
+            SoundManager.laser.play();
         }
 
         if (Keyboard.controlsPressed) {
             controlScheme = controlScheme.next();
             controlScheme.save();
-            Sonidos.Disparo.play();
+            SoundManager.laser.play();
         }
 
         if (Keyboard.enterPressed || Keyboard.shootPressed) {
@@ -153,7 +153,7 @@ public class TitleScreen {
 
         // Subtle dark veil for legibility
         g2d.setColor(new Color(4, 6, 16, 115));
-        g2d.fillRect(0, 0, Constantes.WIDTH, Constantes.HEIGHT);
+        g2d.fillRect(0, 0, Constants.WIDTH, Constants.HEIGHT);
 
         Color accent = selectedShip.getAccentColor();
 
@@ -180,7 +180,7 @@ public class TitleScreen {
         int cardH = 248;
         int gap = 30;
         int totalW = styles.length * cardW + (styles.length - 1) * gap;
-        int startX = (Constantes.WIDTH - totalW) / 2;
+        int startX = (Constants.WIDTH - totalW) / 2;
         int cardY = 262;
 
         for (int i = 0; i < styles.length; i++) {
@@ -237,7 +237,7 @@ public class TitleScreen {
         drawCentered(g2d, controlScheme.getHint(), 638);
 
         g2d.setColor(new Color(125, 140, 168));
-        drawCentered(g2d, "H: TOP SCORES   |   P / ESC: PAUSE   |   M: " + (Sonidos.isMuted() ? "UNMUTE" : "MUTE") + "   |   F3: FPS   |   ESC: QUIT", 666);
+        drawCentered(g2d, "H: TOP SCORES   |   P / ESC: PAUSE   |   M: " + (SoundManager.isMuted() ? "UNMUTE" : "MUTE") + "   |   F3: FPS   |   ESC: QUIT", 666);
 
         if (showScores) {
             drawLeaderboardOverlay(g2d, accent);
@@ -266,7 +266,7 @@ public class TitleScreen {
             if (i < modes.length - 1) totalW += pillGap;
         }
 
-        int x = (Constantes.WIDTH - totalW) / 2;
+        int x = (Constants.WIDTH - totalW) / 2;
         g2d.setColor(new Color(185, 200, 225));
         g2d.drawString(prefix, x, y + 16);
         x += prefixW;
@@ -297,12 +297,12 @@ public class TitleScreen {
 
     private void drawLeaderboardOverlay(Graphics2D g2d, Color accent) {
         g2d.setColor(new Color(4, 6, 16, 205));
-        g2d.fillRect(0, 0, Constantes.WIDTH, Constantes.HEIGHT);
+        g2d.fillRect(0, 0, Constants.WIDTH, Constants.HEIGHT);
 
         int panelW = 620;
         int panelH = 330;
-        int px = (Constantes.WIDTH - panelW) / 2;
-        int py = (Constantes.HEIGHT - panelH) / 2;
+        int px = (Constants.WIDTH - panelW) / 2;
+        int py = (Constants.HEIGHT - panelH) / 2;
 
         g2d.setColor(new Color(12, 18, 36, 238));
         g2d.fillRoundRect(px, py, panelW, panelH, 18, 18);
@@ -369,7 +369,7 @@ public class TitleScreen {
 
     private void drawGlowingCentered(Graphics2D g2d, String text, int y, Color glow, Color fill) {
         FontMetrics fm = g2d.getFontMetrics();
-        int x = (Constantes.WIDTH - fm.stringWidth(text)) / 2;
+        int x = (Constants.WIDTH - fm.stringWidth(text)) / 2;
         g2d.setColor(new Color(glow.getRed(), glow.getGreen(), glow.getBlue(), 75));
         g2d.drawString(text, x - 2, y + 2);
         g2d.drawString(text, x + 2, y + 2);
@@ -380,7 +380,7 @@ public class TitleScreen {
 
     private void drawCentered(Graphics2D g2d, String text, int y) {
         FontMetrics fm = g2d.getFontMetrics();
-        int x = (Constantes.WIDTH - fm.stringWidth(text)) / 2;
+        int x = (Constants.WIDTH - fm.stringWidth(text)) / 2;
         g2d.drawString(text, x, y);
     }
 

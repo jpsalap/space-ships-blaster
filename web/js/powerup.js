@@ -78,24 +78,24 @@ function getPowerUpSprite(type) {
 }
 
 export class PowerUp {
-    constructor(posicion, type) {
-        this.posicion = posicion;
+    constructor(position, type) {
+        this.position = position;
         this.type = type;
         this.life = 600; // 10 seconds at 60 FPS
         this.tick = 0;
         const a = Math.random() * Math.PI * 2;
         const sp = 0.5 + Math.random() * 0.6;
-        this.velocidad = new Vector2D(Math.cos(a) * sp, Math.sin(a) * sp);
+        this.velocity = new Vector2D(Math.cos(a) * sp, Math.sin(a) * sp);
     }
 
     update() {
         this.tick++;
         this.life--;
-        this.posicion = this.posicion.add(this.velocidad);
-        if (this.posicion.x > CONSTANTS.WIDTH + POWERUP_RADIUS) this.posicion.x = -POWERUP_RADIUS;
-        else if (this.posicion.x < -POWERUP_RADIUS) this.posicion.x = CONSTANTS.WIDTH + POWERUP_RADIUS;
-        if (this.posicion.y > CONSTANTS.HEIGHT + POWERUP_RADIUS) this.posicion.y = -POWERUP_RADIUS;
-        else if (this.posicion.y < -POWERUP_RADIUS) this.posicion.y = CONSTANTS.HEIGHT + POWERUP_RADIUS;
+        this.position = this.position.add(this.velocity);
+        if (this.position.x > CONSTANTS.WIDTH + POWERUP_RADIUS) this.position.x = -POWERUP_RADIUS;
+        else if (this.position.x < -POWERUP_RADIUS) this.position.x = CONSTANTS.WIDTH + POWERUP_RADIUS;
+        if (this.position.y > CONSTANTS.HEIGHT + POWERUP_RADIUS) this.position.y = -POWERUP_RADIUS;
+        else if (this.position.y < -POWERUP_RADIUS) this.position.y = CONSTANTS.HEIGHT + POWERUP_RADIUS;
     }
 
     isAlive() {
@@ -103,7 +103,7 @@ export class PowerUp {
     }
 
     getCenter() {
-        return this.posicion;
+        return this.position;
     }
 
     draw(ctx) {
@@ -114,8 +114,8 @@ export class PowerUp {
         const pulse = 1.0 + 0.12 * Math.sin(this.tick * 0.14);
         const drawW = Math.round(sprite.width * pulse);
         const drawH = Math.round(sprite.height * pulse);
-        const dx = Math.round(this.posicion.x - drawW / 2);
-        const dy = Math.round(this.posicion.y - drawH / 2);
+        const dx = Math.round(this.position.x - drawW / 2);
+        const dy = Math.round(this.position.y - drawH / 2);
         ctx.drawImage(sprite, dx, dy, drawW, drawH);
     }
 }
