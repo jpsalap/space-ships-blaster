@@ -1,0 +1,8 @@
+{
+  "name": "space-ships-blaster",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:js": "node tests/js/run-tests.mjs"
+  }
+}

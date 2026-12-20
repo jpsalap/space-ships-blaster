@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  java-tests:
+    name: Java Compile & Regression Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Compile Java sources (Java 8 compatibility)
+        shell: bash
+        run: |
+          mkdir -p build/classes
+          find src -name '*.java' > build/sources.txt
+          javac --release 8 -encoding UTF-8 -d build/classes @build/sources.txt
+
+      - name: Compile and run Java regression tests
+        shell: bash
+        run: |
+          mkdir -p build/test-classes
+          find tests/java -name '*.java' > build/test-sources.txt
+          javac --release 8 -encoding UTF-8 -cp build/classes -d build/test-classes @build/test-sources.txt
+          cp -R recursos/. build/classes/
+          java -Djava.awt.headless=true -cp build/classes:build/test-classes GameplayRegressionTests
+
+  web-tests:
+    name: Web JS Syntax & Regression Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check syntax of all web JS modules
+        shell: bash
+        run: |
+          for f in web/js/*.js; do
+            node --check "$f"
+          done
+
+      - name: Run JavaScript regression tests
+        shell: bash
+        run: node tests/js/run-tests.mjs
