@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [v1.2.0] - 2026-12-20
+
+### Added
+- **Browser Edition (HTML5 Canvas + Web Audio)**: Added a full playable browser port in `web/` with automatic GitHub Pages deployment.
+- **Automated Regression Tests & CI**: Added zero-dependency Java (`tests/java/`) and JavaScript (`tests/js/`) regression test suites and a GitHub Actions CI workflow (`.github/workflows/ci.yml`) running on pushes and pull requests.
+- **Shared Gameplay Configuration**: Added `config/gameplay.json` as a cross-platform single source of truth for ship stats, scoring, wave progression, and cooldowns, enforced by automated parity tests.
+
+### Fixed
+- **Safe Asteroid Spawning Across Screen Borders**: Asteroid edge spawning now uses toroidal wrapped distance matching collision detection, preventing asteroids from spawning on top of players positioned near viewport borders.
+- **Post-Game-Over Scoring Consistency**: Finalized scoring immediately on Game Over and cleared remaining projectiles so late hits can no longer award points after leaderboard qualification is evaluated.
+- **Quick Shooting Input Reliability**: Captured sub-frame `Space` taps and quick left mouse clicks in **Mouse Aim** mode so rapid single shots are never dropped.
+- **Leaderboard Tie-Breaker Qualification**: Aligned `HighScoreStore.qualifies` with the `(score, wave)` ranking comparator so players winning a 5th-place tie on a higher wave are properly prompted to save their score.
+
+### Changed
+- **Modular Game State Architecture**: Extracted `ScoreManager`, `WaveManager`, and `HudRenderer` from `Estado_juego` and `web/js/gameState.js`, and converted static `Estado_juego.lives` into session-scoped instance state.
+
 ## [v1.1.2] - 2026-11-26
 
 ### Fixed
@@ -51,7 +67,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - **Cosmic Visuals & Atmospheric Audio**: Pre-rendered nebula backdrop, 3-layer parallax starfield, dynamic plasma thruster plumes, stereo ethereal deep-space ambient soundtrack, ion thruster whoosh, pooled retro SFX, and mute toggle (`M`).
   - **Modern Java Compatibility**: Restored from the 2018 university project with `javax.sound.sampled` audio, thread-safe controls, Pause/Game Over screens, and full Java 8 through Java 26+ support.
 
-[Unreleased]: https://github.com/jpsalap/space-ships-blaster/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/jpsalap/space-ships-blaster/compare/v1.2.0...HEAD
+[v1.2.0]: https://github.com/jpsalap/space-ships-blaster/compare/v1.1.2...v1.2.0
 [v1.1.2]: https://github.com/jpsalap/space-ships-blaster/compare/v1.1.1...v1.1.2
 [v1.1.1]: https://github.com/jpsalap/space-ships-blaster/compare/v1.1.0...v1.1.1
 [v1.1.0]: https://github.com/jpsalap/space-ships-blaster/compare/v1.0.1...v1.1.0
