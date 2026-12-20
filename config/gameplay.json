@@ -1,0 +1,79 @@
+{
+  "viewport": {
+    "width": 1000,
+    "height": 700,
+    "fps": 60
+  },
+  "player": {
+    "startingLives": 3,
+    "maxLives": 5,
+    "shipSize": 44,
+    "laserSpeed": 15.0,
+    "spawnInvulnMs": 3000,
+    "blinkMs": 200,
+    "powerupDurationFrames": 360,
+    "dashDurationFrames": 10,
+    "dashCooldownFrames": 450
+  },
+  "scoring": {
+    "asteroidBaseScore": 10,
+    "ufoBaseScore": 150,
+    "comboWindowFrames": 96,
+    "comboTier2Kills": 4,
+    "comboTier3Kills": 8,
+    "comboTier4Kills": 14,
+    "initialExtraLifeScore": 5000,
+    "initialExtraLifeStep": 7500,
+    "extraLifeStepIncrement": 2500
+  },
+  "waves": {
+    "initialAsteroids": 2,
+    "asteroidBaseSpeed": 2.0,
+    "waveBannerDurationFrames": 110,
+    "speedIncrementPerWave": 0.18,
+    "maxSpeedBonus": 1.8,
+    "safeSpawnMinDistance": 240.0,
+    "ufoStartWave": 3
+  },
+  "ships": [
+    {
+      "id": "BLUE",
+      "displayName": "INTERCEPTOR",
+      "roleTag": "BALANCED",
+      "maxSpeed": 7.2,
+      "acceleration": 0.22,
+      "turnSpeed": 0.105,
+      "fireCooldownMs": 110,
+      "speedRating": 4,
+      "fireRating": 4,
+      "agilityRating": 4,
+      "nozzleOffsetX": 6.2
+    },
+    {
+      "id": "GREEN",
+      "displayName": "VIPER",
+      "roleTag": "HIGH SPEED",
+      "maxSpeed": 8.8,
+      "acceleration": 0.28,
+      "turnSpeed": 0.128,
+      "fireCooldownMs": 135,
+      "speedRating": 5,
+      "fireRating": 3,
+      "agilityRating": 5,
+      "nozzleOffsetX": 5.2
+    },
+    {
+      "id": "RED",
+      "displayName": "STRIKER",
+      "roleTag": "RAPID FIRE",
+      "maxSpeed": 6.2,
+      "acceleration": 0.18,
+      "turnSpeed": 0.092,
+      "fireCooldownMs": 75,
+      "speedRating": 3,
+      "fireRating": 5,
+      "agilityRating": 3,
+      "nozzleOffsetX": 7.8
+    }
+  ]
+}

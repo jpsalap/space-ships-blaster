@@ -348,7 +348,7 @@ public class Jugador extends Moving_obj {
         Sonidos.playerHit.play();
         gameState.onPlayerHit(getCenter(), shipStyle.getAccentColor());
         gameState.restarvida();
-        if (Estado_juego.lives <= 0) {
+        if (gameState.getLives() <= 0) {
             super.destroy();
             return;
         }

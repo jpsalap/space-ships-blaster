@@ -4,8 +4,10 @@ import { ASTEROID_SIZE, CONSTANTS, CONTROL_SCHEMES, SHIP_STYLES } from '../../we
 import { Asteroid, Jugador, Laser } from '../../web/js/entities.js';
 import { GameState } from '../../web/js/gameState.js';
 import { Keyboard, MouseInput } from '../../web/js/input.js';
+import { ScoreManager } from '../../web/js/scoreManager.js';
 import { HighScoreStore } from '../../web/js/storage.js';
 import { Vector2D } from '../../web/js/vector2d.js';
+import { WaveManager } from '../../web/js/waveManager.js';
 
 function log(msg) {
     if (typeof console !== 'undefined' && console.log) {
@@ -21,6 +23,15 @@ function logErr(msg) {
     } else if (typeof print === 'function') {
         print(msg);
     }
+}
+
+async function loadSharedConfig() {
+    if (typeof readFile === 'function') {
+        return JSON.parse(readFile('config/gameplay.json'));
+    }
+    const { readFileSync } = await import('node:fs');
+    const raw = readFileSync(new URL('../../config/gameplay.json', import.meta.url), 'utf8');
+    return JSON.parse(raw);
 }
 
 function initStubAssets() {
@@ -105,7 +116,7 @@ function testSafeAsteroidSpawnNearEdges() {
                 pc.y
             );
             assertTrue(
-                dist >= 240.0,
+                dist >= WaveManager.SAFE_SPAWN_MIN_DISTANCE,
                 `Spawn at (${spawn.x}, ${spawn.y}) too close to player at (${pc.x}, ${pc.y}): wrapped dist=${dist}`
             );
         }
@@ -230,7 +241,6 @@ function testQuickLeftClickFiresShotInMouseAim() {
     Keyboard.clearAllKeys();
     MouseInput.clearButtons();
 
-    // Quick left click (pressed and released before MouseInput.update())
     MouseInput.onMouseDown(0, { x: 600, y: 350 });
     MouseInput.onMouseUp(0);
     MouseInput.update();
@@ -244,7 +254,6 @@ function testQuickLeftClickFiresShotInMouseAim() {
     MouseInput.update();
     assertTrue(!MouseInput.leftPressed, 'leftPressed must reset after being consumed');
 
-    // Advance past fire cooldown and verify held left mouse button still fires
     for (let i = 0; i < 20; i++) {
         state.player.update();
     }
@@ -307,6 +316,112 @@ function testGameOverLeaderboardTiePromptsNameEntry() {
     assertTrue(state.enteringName, '100 pts on wave 2 must trigger name entry against (100, wave 1) 5th place');
 }
 
+function testIndependentSessionLives() {
+    const sessionA = new GameState(SHIP_STYLES[0], 0, null, CLASSIC);
+    sessionA.lives = 1;
+    const sessionB = new GameState(SHIP_STYLES[2], 0, null, DIRECT);
+    assertEquals(GameState.STARTING_LIVES, sessionB.lives, 'Session B should start with default lives');
+    assertEquals(1, sessionA.lives, 'Creating Session B must not reset Session A lives');
+
+    sessionB.restarVida();
+    assertEquals(GameState.STARTING_LIVES - 1, sessionB.lives, 'Session B should lose 1 life');
+    assertEquals(1, sessionA.lives, 'Session A lives must remain isolated from Session B');
+}
+
+function testScoreManagerCombosAndExtraLives() {
+    const sm = new ScoreManager(100);
+    for (let k = 1; k <= 3; k++) {
+        const a = sm.registerKill(10, true);
+        assertEquals(1, a.multiplier, 'Kills 1..3 should be x1');
+    }
+    const fourth = sm.registerKill(10, true);
+    assertEquals(2, fourth.multiplier, '4th kill should reach x2');
+    assertEquals(20, fourth.points, '4th kill should award 20 pts');
+
+    for (let k = 5; k <= 8; k++) sm.registerKill(10, true);
+    assertEquals(3, sm.getComboMultiplier(), '8 kills should reach x3');
+
+    for (let k = 9; k <= 14; k++) sm.registerKill(10, true);
+    assertEquals(4, sm.getComboMultiplier(), '14 kills should reach x4');
+
+    for (let t = 0; t < ScoreManager.COMBO_WINDOW; t++) sm.tick();
+    assertEquals(1, sm.getComboMultiplier(), 'Expired combo timer should reset multiplier');
+
+    const livesSm = new ScoreManager(0);
+    assertEquals(0, livesSm.addScore(4999, true), 'Below 5000 earns 0 extra lives');
+    assertEquals(1, livesSm.addScore(1, true), 'Reaching 5000 earns 1st extra life');
+    assertEquals(0, livesSm.addScore(7499, true), '12499 earns no 2nd extra life yet');
+    assertEquals(1, livesSm.addScore(1, true), 'Reaching 12500 earns 2nd extra life');
+    assertEquals(1, livesSm.addScore(10000, true), 'Reaching 22500 earns 3rd extra life');
+}
+
+function testWaveManagerProgressionAndSpeedCap() {
+    const wm = new WaveManager();
+    assertEquals(2, wm.startNextWave(), 'Wave 1 spawns 2 big asteroids');
+    assertEquals(1, wm.wave, 'Wave number should be 1');
+    assertNear(1.0, wm.getWaveSpeedMultiplier(), 1e-6, 'Wave 1 speed multiplier is 1.0');
+    assertTrue(!wm.shouldSpawnUfo(false, false), 'UFO must not spawn on Wave 1');
+
+    assertEquals(3, wm.startNextWave(), 'Wave 2 spawns 3 big asteroids');
+    assertNear(1.18, wm.getWaveSpeedMultiplier(), 1e-6, 'Wave 2 speed multiplier is 1.18');
+    assertTrue(!wm.shouldSpawnUfo(false, false), 'UFO must not spawn on Wave 2');
+
+    assertEquals(4, wm.startNextWave(), 'Wave 3 spawns 4 big asteroids');
+    for (let i = 0; i < 20; i++) wm.startNextWave();
+    assertNear(2.8, wm.getWaveSpeedMultiplier(), 1e-6, 'Wave speed multiplier caps at 2.8');
+}
+
+async function testSharedGameplayConfigParity() {
+    const cfg = await loadSharedConfig();
+
+    assertEquals(cfg.viewport.width, CONSTANTS.WIDTH, 'viewport.width mismatch');
+    assertEquals(cfg.viewport.height, CONSTANTS.HEIGHT, 'viewport.height mismatch');
+
+    assertEquals(cfg.player.startingLives, GameState.STARTING_LIVES, 'player.startingLives mismatch');
+    assertEquals(cfg.player.maxLives, GameState.MAX_LIVES, 'player.maxLives mismatch');
+    assertEquals(cfg.player.shipSize, Jugador.SHIP_SIZE, 'player.shipSize mismatch');
+    assertNear(cfg.player.laserSpeed, CONSTANTS.VLASER, 1e-6, 'player.laserSpeed mismatch');
+    assertEquals(cfg.player.spawnInvulnMs, CONSTANTS.SPAWNING_T, 'player.spawnInvulnMs mismatch');
+    assertEquals(cfg.player.blinkMs, CONSTANTS.TITILAR, 'player.blinkMs mismatch');
+    assertEquals(cfg.player.powerupDurationFrames, Jugador.POWERUP_DURATION, 'player.powerupDurationFrames mismatch');
+    assertEquals(cfg.player.dashDurationFrames, Jugador.DASH_DURATION, 'player.dashDurationFrames mismatch');
+    assertEquals(cfg.player.dashCooldownFrames, Jugador.DASH_COOLDOWN, 'player.dashCooldownFrames mismatch');
+
+    assertEquals(cfg.scoring.asteroidBaseScore, CONSTANTS.ASTEROID_SCORE, 'scoring.asteroidBaseScore mismatch');
+    assertEquals(cfg.scoring.ufoBaseScore, ScoreManager.UFO_BASE_SCORE, 'scoring.ufoBaseScore mismatch');
+    assertEquals(cfg.scoring.comboWindowFrames, ScoreManager.COMBO_WINDOW, 'scoring.comboWindowFrames mismatch');
+    assertEquals(cfg.scoring.comboTier2Kills, ScoreManager.COMBO_TIER_2_KILLS, 'scoring.comboTier2Kills mismatch');
+    assertEquals(cfg.scoring.comboTier3Kills, ScoreManager.COMBO_TIER_3_KILLS, 'scoring.comboTier3Kills mismatch');
+    assertEquals(cfg.scoring.comboTier4Kills, ScoreManager.COMBO_TIER_4_KILLS, 'scoring.comboTier4Kills mismatch');
+    assertEquals(cfg.scoring.initialExtraLifeScore, ScoreManager.INITIAL_EXTRA_LIFE_SCORE, 'scoring.initialExtraLifeScore mismatch');
+    assertEquals(cfg.scoring.initialExtraLifeStep, ScoreManager.INITIAL_EXTRA_LIFE_STEP, 'scoring.initialExtraLifeStep mismatch');
+    assertEquals(cfg.scoring.extraLifeStepIncrement, ScoreManager.EXTRA_LIFE_STEP_INCREMENT, 'scoring.extraLifeStepIncrement mismatch');
+
+    assertEquals(cfg.waves.initialAsteroids, WaveManager.INITIAL_ASTEROIDS, 'waves.initialAsteroids mismatch');
+    assertNear(cfg.waves.asteroidBaseSpeed, CONSTANTS.VASTE, 1e-6, 'waves.asteroidBaseSpeed mismatch');
+    assertEquals(cfg.waves.waveBannerDurationFrames, WaveManager.WAVE_BANNER_DURATION, 'waves.waveBannerDurationFrames mismatch');
+    assertNear(cfg.waves.speedIncrementPerWave, WaveManager.SPEED_INCREMENT_PER_WAVE, 1e-6, 'waves.speedIncrementPerWave mismatch');
+    assertNear(cfg.waves.maxSpeedBonus, WaveManager.MAX_SPEED_BONUS, 1e-6, 'waves.maxSpeedBonus mismatch');
+    assertNear(cfg.waves.safeSpawnMinDistance, WaveManager.SAFE_SPAWN_MIN_DISTANCE, 1e-6, 'waves.safeSpawnMinDistance mismatch');
+    assertEquals(cfg.waves.ufoStartWave, WaveManager.UFO_START_WAVE, 'waves.ufoStartWave mismatch');
+
+    assertEquals(SHIP_STYLES.length, cfg.ships.length, 'ships count mismatch');
+    for (const expected of cfg.ships) {
+        const style = SHIP_STYLES.find((s) => s.id === expected.id);
+        assertTrue(Boolean(style), `Missing ship style ${expected.id}`);
+        assertEquals(expected.displayName, style.displayName, `${expected.id}.displayName mismatch`);
+        assertEquals(expected.roleTag, style.roleTag, `${expected.id}.roleTag mismatch`);
+        assertNear(expected.maxSpeed, style.maxSpeed, 1e-6, `${expected.id}.maxSpeed mismatch`);
+        assertNear(expected.acceleration, style.acceleration, 1e-6, `${expected.id}.acceleration mismatch`);
+        assertNear(expected.turnSpeed, style.turnSpeed, 1e-6, `${expected.id}.turnSpeed mismatch`);
+        assertEquals(expected.fireCooldownMs, style.fireCooldownMs, `${expected.id}.fireCooldownMs mismatch`);
+        assertEquals(expected.speedRating, style.speedRating, `${expected.id}.speedRating mismatch`);
+        assertEquals(expected.fireRating, style.fireRating, `${expected.id}.fireRating mismatch`);
+        assertEquals(expected.agilityRating, style.agilityRating, `${expected.id}.agilityRating mismatch`);
+        assertNear(expected.nozzleOffsetX, style.nozzleOffsetX, 1e-6, `${expected.id}.nozzleOffsetX mismatch`);
+    }
+}
+
 function testHeadlessSimulationAndRenderSmoke() {
     const state = new GameState(SHIP_STYLES[1], 0, null, DIRECT);
     const ctx = createStubContext();
@@ -328,6 +443,10 @@ const tests = [
     ['quick left mouse click fires a shot in Mouse Aim mode', testQuickLeftClickFiresShotInMouseAim],
     ['leaderboard qualification matches ranking tie-breaker', testLeaderboardTieQualification],
     ['Game Over prompts name entry on wave tie-breaker win', testGameOverLeaderboardTiePromptsNameEntry],
+    ['creating a second game session does not reset first session lives', testIndependentSessionLives],
+    ['ScoreManager handles combo multipliers and extra-life milestones', testScoreManagerCombosAndExtraLives],
+    ['WaveManager handles wave progression, speed cap, and UFO gating', testWaveManagerProgressionAndSpeedCap],
+    ['JavaScript gameplay constants match shared config/gameplay.json', testSharedGameplayConfigParity],
     ['headless simulation and rendering smoke test', testHeadlessSimulationAndRenderSmoke]
 ];
 
@@ -338,7 +457,7 @@ for (const [name, fn] of tests) {
     Keyboard.clearAllKeys();
     MouseInput.clearButtons();
     try {
-        fn();
+        await fn();
         passed++;
         log(`PASS: ${name}`);
     } catch (err) {
