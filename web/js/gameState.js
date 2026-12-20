@@ -11,7 +11,7 @@ import {
     nextControlScheme,
     rgba
 } from './constants.js';
-import { Asteroid, Jugador, Ufo } from './entities.js';
+import { Asteroid, Jugador, Laser, Ufo } from './entities.js';
 import { Keyboard, MouseInput } from './input.js';
 import { Particle } from './particle.js';
 import { POWERUP_RADIUS, POWERUP_TYPES, PowerUp } from './powerup.js';
@@ -94,6 +94,9 @@ export class GameState {
     }
 
     addScore(valor) {
+        if (this.gameOver || this.lives <= 0) {
+            return;
+        }
         this.puntaje += valor;
         if (this.puntaje > this.highScore) {
             this.highScore = this.puntaje;
@@ -158,11 +161,16 @@ export class GameState {
     }
 
     onAsteroidDestroyed(center, size, basePoints) {
-        this.comboKills++;
-        this.comboTimer = COMBO_WINDOW;
-        const mult = this.getComboMultiplier();
-        const awarded = basePoints * mult;
-        this.addScore(awarded);
+        const activeRun = !this.gameOver && this.lives > 0;
+        let mult = 1;
+        let awarded = 0;
+        if (activeRun) {
+            this.comboKills++;
+            this.comboTimer = COMBO_WINDOW;
+            mult = this.getComboMultiplier();
+            awarded = basePoints * mult;
+            this.addScore(awarded);
+        }
 
         Sonidos.play('explosion');
         const count = size === ASTEROID_SIZE.BIG ? 18 : size === ASTEROID_SIZE.MED ? 13 : 9;
@@ -176,25 +184,32 @@ export class GameState {
         ];
         this.spawnParticles(center, count, sparkPalette, 1.5, 4.5, 22, 38);
 
-        const label = mult > 1 ? `+${awarded} x${mult}` : `+${awarded}`;
-        const popupColor = mult >= 3
-            ? { r: 255, g: 130, b: 240 }
-            : mult === 2
-                ? { r: 110, g: 240, b: 255 }
-                : { r: 255, g: 230, b: 120 };
-        this.floatingTexts.push({ x: center.x, y: center.y, text: label, color: popupColor, life: 44, maxLife: 44 });
+        if (activeRun) {
+            const label = mult > 1 ? `+${awarded} x${mult}` : `+${awarded}`;
+            const popupColor = mult >= 3
+                ? { r: 255, g: 130, b: 240 }
+                : mult === 2
+                    ? { r: 110, g: 240, b: 255 }
+                    : { r: 255, g: 230, b: 120 };
+            this.floatingTexts.push({ x: center.x, y: center.y, text: label, color: popupColor, life: 44, maxLife: 44 });
 
-        if ((size === ASTEROID_SIZE.BIG || size === ASTEROID_SIZE.MED) && this.powerUps.length === 0 && Math.random() < 0.08) {
-            this.spawnRandomPowerUp(center);
+            if ((size === ASTEROID_SIZE.BIG || size === ASTEROID_SIZE.MED) && this.powerUps.length === 0 && Math.random() < 0.08) {
+                this.spawnRandomPowerUp(center);
+            }
         }
     }
 
     onUfoDestroyed(center) {
-        this.comboKills++;
-        this.comboTimer = COMBO_WINDOW;
-        const mult = this.getComboMultiplier();
-        const ufoPoints = 150 * mult;
-        this.addScore(ufoPoints);
+        const activeRun = !this.gameOver && this.lives > 0;
+        let mult = 1;
+        let ufoPoints = 0;
+        if (activeRun) {
+            this.comboKills++;
+            this.comboTimer = COMBO_WINDOW;
+            mult = this.getComboMultiplier();
+            ufoPoints = 150 * mult;
+            this.addScore(ufoPoints);
+        }
 
         Sonidos.play('explosion');
         this.triggerShake(12, 8.0);
@@ -205,18 +220,20 @@ export class GameState {
             { r: 255, g: 180, b: 255 }
         ];
         this.spawnParticles(center, 26, ufoSparks, 2.0, 5.5, 26, 44);
-        const label = mult > 1 ? `+${ufoPoints} UFO x${mult}` : `+${ufoPoints} UFO!`;
-        this.floatingTexts.push({
-            x: center.x,
-            y: center.y,
-            text: label,
-            color: { r: 245, g: 130, b: 255 },
-            life: 65,
-            maxLife: 65
-        });
+        if (activeRun) {
+            const label = mult > 1 ? `+${ufoPoints} UFO x${mult}` : `+${ufoPoints} UFO!`;
+            this.floatingTexts.push({
+                x: center.x,
+                y: center.y,
+                text: label,
+                color: { r: 245, g: 130, b: 255 },
+                life: 65,
+                maxLife: 65
+            });
 
-        if (this.powerUps.length === 0 && Math.random() < 0.35) {
-            this.spawnRandomPowerUp(center);
+            if (this.powerUps.length === 0 && Math.random() < 0.35) {
+                this.spawnRandomPowerUp(center);
+            }
         }
     }
 
@@ -293,6 +310,14 @@ export class GameState {
         }
     }
 
+    static wrappedDistance(x1, y1, x2, y2) {
+        let dx = Math.abs(x1 - x2) % CONSTANTS.WIDTH;
+        if (dx > CONSTANTS.WIDTH * 0.5) dx = CONSTANTS.WIDTH - dx;
+        let dy = Math.abs(y1 - y2) % CONSTANTS.HEIGHT;
+        if (dy > CONSTANTS.HEIGHT * 0.5) dy = CONSTANTS.HEIGHT - dy;
+        return Math.hypot(dx, dy);
+    }
+
     findSafeEdgeSpawn(spriteW, spriteH) {
         const playerCenter = this.player
             ? this.player.getCenter()
@@ -318,7 +343,7 @@ export class GameState {
                 x = CONSTANTS.WIDTH - spriteW * 0.5;
                 y = Math.random() * CONSTANTS.HEIGHT;
             }
-            const d = new Vector2D(x + spriteW / 2, y + spriteH / 2).subtract(playerCenter).getMagni();
+            const d = GameState.wrappedDistance(x + spriteW / 2, y + spriteH / 2, playerCenter.x, playerCenter.y);
             if (d >= minSafeDist) {
                 return new Vector2D(x, y);
             }
@@ -363,6 +388,15 @@ export class GameState {
 
     playExplosion(posicion) {
         this.explosiones.push(new Animacion(Assets.expl, 45, new Vector2D(posicion.x, posicion.y)));
+    }
+
+    clearActiveLasers() {
+        for (let i = this.movingObj.length - 1; i >= 0; i--) {
+            if (this.movingObj[i] instanceof Laser) {
+                this.movingObj[i].dead = true;
+                this.movingObj.splice(i, 1);
+            }
+        }
     }
 
     restarVida() {
@@ -466,8 +500,9 @@ export class GameState {
                 this.gameOver = true;
                 this.gameOverTime = performance.now();
                 this.restartArmed = false;
+                this.clearActiveLasers();
                 Sonidos.play('gameOver');
-                if (this.highScoreStore && this.highScoreStore.qualifies(this.puntaje)) {
+                if (this.highScoreStore && this.highScoreStore.qualifies(this.puntaje, this.wave)) {
                     this.enteringName = true;
                     const prev = this.highScoreStore.getLastPlayerName();
                     this.pilotNameInput = prev || '';

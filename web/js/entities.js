@@ -50,7 +50,9 @@ export class MovingObj {
             let dx = Math.abs(m.getCenterX() - selfCx);
             let dy = Math.abs(m.getCenterY() - selfCy);
             if (!selfIsUfo && !(m instanceof Ufo)) {
+                dx %= CONSTANTS.WIDTH;
                 if (dx > CONSTANTS.WIDTH * 0.5) dx = CONSTANTS.WIDTH - dx;
+                dy %= CONSTANTS.HEIGHT;
                 if (dy > CONSTANTS.HEIGHT * 0.5) dy = CONSTANTS.HEIGHT - dy;
             }
             let radiusA = m instanceof Jugador
@@ -121,6 +123,10 @@ export class Laser extends MovingObj {
     }
 
     update() {
+        if (this.gameState.gameOver || this.gameState.lives <= 0) {
+            this.destroy();
+            return;
+        }
         this.posicion = this.posicion.add(this.velocidad);
         if (
             this.posicion.x < -20 ||
@@ -401,7 +407,7 @@ export class Jugador extends MovingObj {
         let thrustInput = false;
         let thrustDir = this.direccion;
         let dashTargetDir = this.direccion;
-        let shootInput = Keyboard.shoot;
+        let shootInput = Keyboard.shoot || Keyboard.shootPressed;
         let dashInput = Keyboard.dashPressed;
 
         if (this.controlScheme.id === 'CLASSIC') {
@@ -452,7 +458,7 @@ export class Jugador extends MovingObj {
             } else {
                 dashTargetDir = this.direccion;
             }
-            shootInput = Keyboard.shoot || MouseInput.leftDown;
+            shootInput = Keyboard.shoot || Keyboard.shootPressed || MouseInput.leftDown || MouseInput.leftPressed;
             dashInput = Keyboard.dashPressed || MouseInput.rightPressed;
         }
 

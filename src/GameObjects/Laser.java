@@ -28,6 +28,10 @@ public class Laser extends Moving_obj {
 
     @Override
     public void update() {
+        if (gameState.isGameOver() || gameState.getLives() <= 0) {
+            destroy();
+            return;
+        }
         posicion = posicion.add(velocidad);
         if (posicion.getX() < -20 || posicion.getX() > Constantes.WIDTH + 20 || posicion.getY() < -20 || posicion.getY() > Constantes.HEIGHT + 20) {
             destroy();

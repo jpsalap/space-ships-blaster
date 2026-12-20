@@ -12,6 +12,8 @@ public class MouseInput implements MouseListener, MouseMotionListener, FocusList
     private int curY = 250;
     private boolean curInside = false;
     private boolean leftHeld = false;
+    private boolean prevLeftHeld = false;
+    private boolean leftClickQueued = false;
     private boolean rightHeld = false;
     private boolean prevRightHeld = false;
     private boolean rightClickQueued = false;
@@ -20,6 +22,7 @@ public class MouseInput implements MouseListener, MouseMotionListener, FocusList
     public static int y = 250;
     public static boolean inside = false;
     public static boolean leftDown = false;
+    public static boolean leftPressed = false;
     public static boolean rightPressed = false;
 
     public synchronized void update() {
@@ -27,6 +30,9 @@ public class MouseInput implements MouseListener, MouseMotionListener, FocusList
         y = curY;
         inside = curInside;
         leftDown = leftHeld;
+        leftPressed = leftClickQueued || (leftHeld && !prevLeftHeld);
+        leftClickQueued = false;
+        prevLeftHeld = leftHeld;
         rightPressed = rightClickQueued || (rightHeld && !prevRightHeld);
         rightClickQueued = false;
         prevRightHeld = rightHeld;
@@ -43,10 +49,13 @@ public class MouseInput implements MouseListener, MouseMotionListener, FocusList
 
     public synchronized void clearButtons() {
         leftHeld = false;
+        prevLeftHeld = false;
+        leftClickQueued = false;
         rightHeld = false;
         prevRightHeld = false;
         rightClickQueued = false;
         leftDown = false;
+        leftPressed = false;
         rightPressed = false;
     }
 
@@ -62,6 +71,7 @@ public class MouseInput implements MouseListener, MouseMotionListener, FocusList
         int btn = e.getButton();
         if (btn == MouseEvent.BUTTON1) {
             leftHeld = true;
+            leftClickQueued = true;
         } else if (btn == MouseEvent.BUTTON3) {
             rightHeld = true;
             rightClickQueued = true;

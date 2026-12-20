@@ -127,6 +127,9 @@ public final class Estado_juego {
     }
 
     public void addScore(int valor) {
+        if (gameOver || lives <= 0) {
+            return;
+        }
         puntaje += valor;
         if (puntaje > highScore) {
             highScore = puntaje;
@@ -184,11 +187,16 @@ public final class Estado_juego {
     }
 
     public void onAsteroidDestroyed(Vector2D center, Size size, int basePoints) {
-        comboKills++;
-        comboTimer = COMBO_WINDOW;
-        int mult = getComboMultiplier();
-        int awarded = basePoints * mult;
-        addScore(awarded);
+        boolean activeRun = !gameOver && lives > 0;
+        int mult = 1;
+        int awarded = 0;
+        if (activeRun) {
+            comboKills++;
+            comboTimer = COMBO_WINDOW;
+            mult = getComboMultiplier();
+            awarded = basePoints * mult;
+            addScore(awarded);
+        }
 
         Sonidos.explosion.play();
         int count = (size == Size.BIG) ? 18 : (size == Size.MED ? 13 : 9);
@@ -201,22 +209,30 @@ public final class Estado_juego {
             new Color(190, 170, 150)
         };
         spawnParticles(center, count, sparkPalette, 1.5, 4.5, 22, 38);
-        String label = (mult > 1) ? ("+" + awarded + " x" + mult) : ("+" + awarded);
-        Color popupColor = (mult >= 3) ? new Color(255, 130, 240) : ((mult == 2) ? new Color(110, 240, 255) : new Color(255, 230, 120));
-        floatingTexts.add(new FloatingText(center.getX(), center.getY(), label, popupColor, 44));
 
-        // Occasional power-up drop from BIG or MED asteroids (max 1 active pickup)
-        if ((size == Size.BIG || size == Size.MED) && powerUps.isEmpty() && Math.random() < 0.08) {
-            spawnRandomPowerUp(center);
+        if (activeRun) {
+            String label = (mult > 1) ? ("+" + awarded + " x" + mult) : ("+" + awarded);
+            Color popupColor = (mult >= 3) ? new Color(255, 130, 240) : ((mult == 2) ? new Color(110, 240, 255) : new Color(255, 230, 120));
+            floatingTexts.add(new FloatingText(center.getX(), center.getY(), label, popupColor, 44));
+
+            // Occasional power-up drop from BIG or MED asteroids (max 1 active pickup)
+            if ((size == Size.BIG || size == Size.MED) && powerUps.isEmpty() && Math.random() < 0.08) {
+                spawnRandomPowerUp(center);
+            }
         }
     }
 
     public void onUfoDestroyed(Vector2D center) {
-        comboKills++;
-        comboTimer = COMBO_WINDOW;
-        int mult = getComboMultiplier();
-        int ufoPoints = 150 * mult;
-        addScore(ufoPoints);
+        boolean activeRun = !gameOver && lives > 0;
+        int mult = 1;
+        int ufoPoints = 0;
+        if (activeRun) {
+            comboKills++;
+            comboTimer = COMBO_WINDOW;
+            mult = getComboMultiplier();
+            ufoPoints = 150 * mult;
+            addScore(ufoPoints);
+        }
         Sonidos.explosion.play();
         triggerShake(12, 8.0);
         Color[] ufoSparks = {
@@ -226,11 +242,13 @@ public final class Estado_juego {
             new Color(255, 180, 255)
         };
         spawnParticles(center, 26, ufoSparks, 2.0, 5.5, 26, 44);
-        String label = (mult > 1) ? ("+" + ufoPoints + " UFO x" + mult) : ("+" + ufoPoints + " UFO!");
-        floatingTexts.add(new FloatingText(center.getX(), center.getY(), label, new Color(245, 130, 255), 65));
+        if (activeRun) {
+            String label = (mult > 1) ? ("+" + ufoPoints + " UFO x" + mult) : ("+" + ufoPoints + " UFO!");
+            floatingTexts.add(new FloatingText(center.getX(), center.getY(), label, new Color(245, 130, 255), 65));
 
-        if (powerUps.isEmpty() && Math.random() < 0.35) {
-            spawnRandomPowerUp(center);
+            if (powerUps.isEmpty() && Math.random() < 0.35) {
+                spawnRandomPowerUp(center);
+            }
         }
     }
 
@@ -322,7 +340,19 @@ public final class Estado_juego {
         }
     }
 
-    private Vector2D findSafeEdgeSpawn(int spriteW, int spriteH) {
+    public static double wrappedDistance(double x1, double y1, double x2, double y2) {
+        double dx = Math.abs(x1 - x2) % Constantes.WIDTH;
+        if (dx > Constantes.WIDTH * 0.5) {
+            dx = Constantes.WIDTH - dx;
+        }
+        double dy = Math.abs(y1 - y2) % Constantes.HEIGHT;
+        if (dy > Constantes.HEIGHT * 0.5) {
+            dy = Constantes.HEIGHT - dy;
+        }
+        return Math.hypot(dx, dy);
+    }
+
+    public Vector2D findSafeEdgeSpawn(int spriteW, int spriteH) {
         Vector2D playerCenter = (player != null) ? player.getCenter() : new Vector2D(Constantes.WIDTH / 2.0, Constantes.HEIGHT / 2.0);
         double minSafeDist = 240.0;
         Vector2D best = new Vector2D(0, 0);
@@ -344,7 +374,7 @@ public final class Estado_juego {
                 x = Constantes.WIDTH - spriteW * 0.5;
                 y = Math.random() * Constantes.HEIGHT;
             }
-            double d = new Vector2D(x + spriteW / 2.0, y + spriteH / 2.0).substract(playerCenter).getMagni();
+            double d = wrappedDistance(x + spriteW / 2.0, y + spriteH / 2.0, playerCenter.getX(), playerCenter.getY());
             if (d >= minSafeDist) {
                 return new Vector2D(x, y);
             }
@@ -497,8 +527,9 @@ public final class Estado_juego {
                 gameOver = true;
                 gameOverTime = System.currentTimeMillis();
                 restartArmed = false;
+                clearActiveLasers();
                 Sonidos.gameOver.play();
-                if (highScoreStore != null && highScoreStore.qualifies(puntaje)) {
+                if (highScoreStore != null && highScoreStore.qualifies(puntaje, wave)) {
                     enteringName = true;
                     pilotNameInput.setLength(0);
                     String prev = highScoreStore.getLastPlayerName();
@@ -940,6 +971,15 @@ public final class Estado_juego {
 
     public ArrayList<Moving_obj> getMoving_obj() { return moving_obj; }
     public Jugador getJugador() { return player; }
+    public int getLives() { return lives; }
+
+    private void clearActiveLasers() {
+        for (int i = moving_obj.size() - 1; i >= 0; i--) {
+            if (moving_obj.get(i) instanceof GameObjects.Laser) {
+                moving_obj.remove(i);
+            }
+        }
+    }
 
     public void restarvida() {
         if (lives > 0) {

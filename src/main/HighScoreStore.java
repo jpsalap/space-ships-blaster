@@ -117,13 +117,18 @@ public final class HighScoreStore {
     }
 
     public boolean qualifies(int score) {
+        return qualifies(score, 1);
+    }
+
+    public boolean qualifies(int score, int wave) {
         if (score <= 0) {
             return false;
         }
         if (entries.size() < MAX_ENTRIES) {
             return true;
         }
-        return score > entries.get(entries.size() - 1).score;
+        Entry candidate = new Entry("PILOT", score, Math.max(1, wave), "");
+        return candidate.compareTo(entries.get(MAX_ENTRIES - 1)) < 0;
     }
 
     public int record(int score, int wave, ShipStyle ship) {

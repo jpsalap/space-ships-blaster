@@ -155,7 +155,7 @@ public class Jugador extends Moving_obj {
         boolean thrustInput = false;
         Vector2D thrustDir = direccion;
         Vector2D dashTargetDir = direccion;
-        boolean shootInput = Keyboard.shoot;
+        boolean shootInput = Keyboard.shoot || Keyboard.shootPressed;
         boolean dashInput = Keyboard.dashPressed;
 
         if (controlScheme == ControlScheme.CLASSIC) {
@@ -210,7 +210,7 @@ public class Jugador extends Moving_obj {
             } else {
                 dashTargetDir = direccion;
             }
-            shootInput = Keyboard.shoot || MouseInput.leftDown;
+            shootInput = Keyboard.shoot || Keyboard.shootPressed || MouseInput.leftDown || MouseInput.leftPressed;
             dashInput = Keyboard.dashPressed || MouseInput.rightPressed;
         }
 

@@ -201,6 +201,8 @@ class MouseState {
         this.curY = 250;
         this.curInside = false;
         this.leftHeld = false;
+        this.prevLeftHeld = false;
+        this.leftPressQueued = false;
         this.rightHeld = false;
         this.prevRightHeld = false;
         this.rightClickQueued = false;
@@ -210,8 +212,35 @@ class MouseState {
         this.y = 250;
         this.inside = false;
         this.leftDown = false;
+        this.leftPressed = false;
         this.rightPressed = false;
         this.clickedPoint = null;
+    }
+
+    onMouseDown(button, pt) {
+        if (pt) {
+            this.curX = pt.x;
+            this.curY = pt.y;
+            this.curInside = true;
+        }
+        if (button === 0) {
+            this.leftHeld = true;
+            this.leftPressQueued = true;
+            if (pt) {
+                this.leftClickQueued = pt;
+            }
+        } else if (button === 2) {
+            this.rightHeld = true;
+            this.rightClickQueued = true;
+        }
+    }
+
+    onMouseUp(button) {
+        if (button === 0) {
+            this.leftHeld = false;
+        } else if (button === 2) {
+            this.rightHeld = false;
+        }
     }
 
     toCanvasCoords(canvas, clientX, clientY) {
@@ -230,6 +259,9 @@ class MouseState {
         this.y = this.curY;
         this.inside = this.curInside;
         this.leftDown = this.leftHeld;
+        this.leftPressed = this.leftPressQueued || this.leftClickQueued !== null || (this.leftHeld && !this.prevLeftHeld);
+        this.leftPressQueued = false;
+        this.prevLeftHeld = this.leftHeld;
         this.rightPressed = this.rightClickQueued || (this.rightHeld && !this.prevRightHeld);
         this.rightClickQueued = false;
         this.prevRightHeld = this.rightHeld;
@@ -239,11 +271,14 @@ class MouseState {
 
     clearButtons() {
         this.leftHeld = false;
+        this.prevLeftHeld = false;
+        this.leftPressQueued = false;
         this.rightHeld = false;
         this.prevRightHeld = false;
         this.rightClickQueued = false;
         this.leftClickQueued = null;
         this.leftDown = false;
+        this.leftPressed = false;
         this.rightPressed = false;
         this.clickedPoint = null;
     }
@@ -273,25 +308,14 @@ export function attachInputListeners(canvas, onFirstGesture, onBlur) {
         }
         canvas.focus({ preventScroll: true });
         const pt = MouseInput.toCanvasCoords(canvas, e.clientX, e.clientY);
-        MouseInput.curX = pt.x;
-        MouseInput.curY = pt.y;
-        MouseInput.curInside = true;
-        if (e.button === 0) {
-            MouseInput.leftHeld = true;
-            MouseInput.leftClickQueued = pt;
-        } else if (e.button === 2) {
+        if (e.button === 2) {
             e.preventDefault();
-            MouseInput.rightHeld = true;
-            MouseInput.rightClickQueued = true;
         }
+        MouseInput.onMouseDown(e.button, pt);
     });
 
     window.addEventListener('mouseup', (e) => {
-        if (e.button === 0) {
-            MouseInput.leftHeld = false;
-        } else if (e.button === 2) {
-            MouseInput.rightHeld = false;
-        }
+        MouseInput.onMouseUp(e.button);
     });
 
     canvas.addEventListener('mousemove', (e) => {

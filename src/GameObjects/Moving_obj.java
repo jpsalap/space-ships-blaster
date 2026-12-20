@@ -54,9 +54,11 @@ public abstract class Moving_obj extends GameObject {
             double dy = Math.abs(m.getCenterY() - selfCy);
             // Account for seamless edge wrapping on ships & asteroids (UFOs do not wrap)
             if (!selfIsUfo && !(m instanceof Ufo)) {
+                dx %= Constantes.WIDTH;
                 if (dx > Constantes.WIDTH * 0.5) {
                     dx = Constantes.WIDTH - dx;
                 }
+                dy %= Constantes.HEIGHT;
                 if (dy > Constantes.HEIGHT * 0.5) {
                     dy = Constantes.HEIGHT - dy;
                 }

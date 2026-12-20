@@ -67,10 +67,11 @@ export class HighScoreStore {
         }
     }
 
-    qualifies(score) {
+    qualifies(score, wave = 1) {
         if (score <= 0) return false;
         if (this.entries.length < HighScoreStore.MAX_ENTRIES) return true;
-        return score > this.entries[this.entries.length - 1].score;
+        const candidate = { score, wave: Math.max(1, wave) };
+        return HighScoreStore.compareEntries(candidate, this.entries[HighScoreStore.MAX_ENTRIES - 1]) < 0;
     }
 
     record(playerName, score, wave, ship) {
